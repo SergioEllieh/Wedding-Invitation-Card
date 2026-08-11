@@ -59,6 +59,35 @@ the same way `GiftSection` does.
   the same row. A Postgres trigger (`enforce_attending_count_within_max` in
   `schema.sql`) enforces the same rule as defense-in-depth.
 
+### Invitation slug generation
+
+- Guest invitation URLs are based on `guests.invite_slug` and are generated
+  as URL-safe slugs from names, for example:
+  - `Nemer Ellieh` -> `nemer-ellieh`
+  - `El Ellieh Family` -> `el-ellieh-family`
+  - `Joseph & Maria Khoury` -> `joseph-and-maria-khoury`
+- Normalization rules:
+  - lowercase
+  - spaces/symbol separators -> `-`
+  - `&` -> `and`
+  - remove unsafe URL characters
+  - collapse duplicate hyphens
+  - trim leading/trailing hyphens
+- Slugs are unique per wedding via a DB unique index on
+  `(wedding_id, invite_slug)`. Collision handling appends numeric suffixes:
+  `george-haddad`, `george-haddad-2`, `george-haddad-3`, ...
+- Admin guest APIs allow manual slug edits and still keep uniqueness.
+
+### Admin guest API (protected)
+
+- `POST /api/admin/guests` creates a guest and auto-generates a unique
+  `invite_slug` from `display_name` unless `invite_slug` is provided.
+- `PATCH /api/admin/guests/:id` updates guest fields and supports manual
+  `invite_slug` edits.
+- Both endpoints require `ADMIN_API_KEY` in either:
+  - `x-admin-api-key: <key>`
+  - `Authorization: Bearer <key>`
+
 ### Whish / gift payments
 
 `buildWhishLink()` in `GiftSection.tsx` is a placeholder deep link — it does
@@ -89,6 +118,7 @@ else in the section needs to change.
 
 2. **Environment variables** — copy `.env.example` to `.env.local` and fill
    in the Supabase URL/keys, Resend key (optional), and notification email.
+  Set `ADMIN_API_KEY` before calling admin guest endpoints.
 
 3. **Install & run**
    ```bash
@@ -108,3 +138,10 @@ else in the section needs to change.
 - Guest CSV import / an admin screen for managing `guests` and RSVPs isn't
   included here — this skeleton assumes you seed `guests` directly in
   Supabase or build that admin tool separately.
+
+## Security note
+
+Invitation slugs are identifiers for routing and personalization only. They
+must not be used as secure authentication tokens, and admin-only data/actions
+must stay behind server-side auth checks (for example, `ADMIN_API_KEY` on
+admin API routes).

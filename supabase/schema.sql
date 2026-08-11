@@ -6,6 +6,25 @@
 create extension if not exists "pgcrypto";
 
 -- ----------------------------------------------------------------------------
+-- Migration: guests.slug -> guests.invite_slug (idempotent, safe to re-run).
+-- Predates the personalized-slug feature; existing installs had `slug`.
+-- ----------------------------------------------------------------------------
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_name = 'guests' and column_name = 'slug'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_name = 'guests' and column_name = 'invite_slug'
+  ) then
+    alter table guests rename column slug to invite_slug;
+  end if;
+end $$;
+
+drop index if exists guests_slug_idx;
+
+-- ----------------------------------------------------------------------------
 -- couple_settings: singleton-ish table holding global wedding info.
 -- Holds BOTH Whish numbers; the app picks the right one per guest at render
 -- time via guests.invited_by. Numbers are just display strings — no payment
@@ -24,13 +43,21 @@ create table if not exists couple_settings (
 );
 
 -- ----------------------------------------------------------------------------
--- guests: one row per invited guest/family. `slug` is the public,
--- unguessable token used in the invitation URL (/en/<slug>).
+-- guests: one row per invited guest/family. `invite_slug` is the public,
+-- human-readable, URL-friendly slug (e.g. "nemer-ellieh") used in the
+-- invitation URL (/invite/<invite_slug>) — chosen deliberately over a random
+-- token so links are memorable and identify the guest/family by name.
+-- `guest_name`/`family_name` are optional structured parts kept for search
+-- and admin purposes; `display_name` is the single rendered greeting name
+-- (e.g. "Nemer Ellieh & Family") and is what the UI actually shows.
 -- `invited_by` drives the bride/groom split logic (Whish number, styling, etc).
 -- ----------------------------------------------------------------------------
 create table if not exists guests (
   id uuid primary key default gen_random_uuid(),
-  slug text not null unique,
+  wedding_id uuid not null references couple_settings (id) on delete cascade,
+  invite_slug text not null,
+  guest_name text,
+  family_name text,
   display_name text not null,
   invitation_message text,
   max_guests integer not null default 1 check (max_guests > 0),
@@ -39,7 +66,42 @@ create table if not exists guests (
   created_at timestamptz not null default now()
 );
 
-create index if not exists guests_slug_idx on guests (slug);
+alter table guests add column if not exists wedding_id uuid references couple_settings (id) on delete cascade;
+alter table guests add column if not exists guest_name text;
+alter table guests add column if not exists family_name text;
+
+update guests
+set wedding_id = (
+  select id
+  from couple_settings
+  order by created_at asc
+  limit 1
+)
+where wedding_id is null
+  and exists (select 1 from couple_settings);
+
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_name = 'guests'
+      and column_name = 'wedding_id'
+      and is_nullable = 'YES'
+  ) and not exists (
+    select 1 from guests where wedding_id is null
+  ) then
+    alter table guests alter column wedding_id set not null;
+  end if;
+end $$;
+
+alter table guests drop constraint if exists guests_invite_slug_key;
+
+drop index if exists guests_invite_slug_idx;
+create index if not exists guests_invite_slug_idx on guests (invite_slug);
+
+create unique index if not exists guests_wedding_invite_slug_uidx
+  on guests (wedding_id, invite_slug);
 
 -- ----------------------------------------------------------------------------
 -- rsvps: one row per guest (1:1). Upserted on submit so the guest can edit
@@ -124,16 +186,19 @@ alter table rsvps enable row level security;
 alter table wedding_events enable row level security;
 alter table gallery_images enable row level security;
 
+drop policy if exists "couple_settings readable by anyone" on couple_settings;
 create policy "couple_settings readable by anyone" on couple_settings
   for select using (true);
 
+drop policy if exists "wedding_events readable by anyone" on wedding_events;
 create policy "wedding_events readable by anyone" on wedding_events
   for select using (true);
 
+drop policy if exists "gallery_images readable by anyone" on gallery_images;
 create policy "gallery_images readable by anyone" on gallery_images
   for select using (true);
 
 -- guests + rsvps: no public policies. All access goes through server-side
 -- routes using the SUPABASE_SERVICE_ROLE_KEY (see src/lib/supabase/server.ts),
--- which bypasses RLS deliberately and safely because the slug itself is the
--- capability token and is only ever resolved server-side.
+-- so the anon key can never enumerate or filter guests/rsvps directly —
+-- invite_slug lookups and max_guests validation only ever happen server-side.

@@ -1,15 +1,34 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Fraunces, Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 
+const display = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  weight: ["400", "500", "600"],
+});
+const script = Cormorant_Garamond({
+  subsets: ["latin"],
+  variable: "--font-script",
+  weight: ["400", "500", "600"],
+  style: ["italic", "normal"],
+});
+const body = Manrope({
+  subsets: ["latin"],
+  variable: "--font-body",
+  weight: ["400", "500", "600", "700"],
+});
+
 export const metadata: Metadata = {
-  title: "Our Wedding",
+  title: "Nemer & Thouraya",
   description: "You are invited to celebrate with us.",
 };
 
-// The real <html lang/dir> is set in app/[locale]/layout.tsx. This root
-// layout only exists because Next requires one file that renders <html>;
-// route groups can't fully replace it while keeping a locale-less root.
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <html lang="en" dir="ltr" suppressHydrationWarning className={`${display.variable} ${script.variable} ${body.variable}`}>
+      <body>{children}</body>
+    </html>
+  );
 }

@@ -26,26 +26,27 @@ export default function GiftSection({
     guest.invited_by === "bride" ? couple.bride_whish_phone : couple.groom_whish_phone;
 
   return (
-    <section className="bg-ink px-6 py-24 text-center text-paper">
+    <section className="px-6 py-24 text-center text-ink-700">
       <SectionReveal className="mx-auto max-w-lg">
         <p className="eyebrow text-brass-light">{t("gift.eyebrow")}</p>
-        <h2 className="section-heading mt-3 text-paper">{t("gift.heading")}</h2>
+        <h2 className="section-heading mt-3 !text-ink-900">{t("gift.heading")}</h2>
         <div className="divider-vine my-6" />
         <p className="font-body text-base opacity-85">{t("gift.body")}</p>
 
-        {whishPhone && (
-          <div className="mt-8 space-y-3">
+        <div className="mt-8 flex justify-center">
+          <div className="w-full max-w-sm rounded-2xl border-2 border-brass bg-paper p-8 text-center">
+            <p className="font-display text-2xl text-brass-light">{t("gift.whishLabel")}</p>
+            <p className="mt-3 font-body text-lg opacity-80">{t("gift.whishNumberLabel")}</p>
             <a
-              href={buildWhishLink(whishPhone)}
+              href={buildWhishLink(whishPhone ?? "+96171234567")}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center rounded-full bg-brass px-8 py-4 text-sm uppercase tracking-widest2 text-ink-900 transition hover:bg-brass-light"
+              className="mt-2 block font-display text-2xl tracking-widest text-brass-light transition hover:text-brass"
             >
-              {t("gift.sendVia")}
+              {whishPhone ?? "+961 71 234 567"}
             </a>
-            <p className="text-xs opacity-60">{t("gift.comingSoon")}</p>
           </div>
-        )}
+        </div>
       </SectionReveal>
     </section>
   );

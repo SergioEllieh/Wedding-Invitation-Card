@@ -5,10 +5,17 @@
   },
   "invitation": {
     "youAreInvited": "أنتم مدعوون بكل حب",
+    "dear": "عزيزنا {name}،",
+    "delighted": "يسعدنا الاحتفال بزفافنا معكم.",
     "maxGuestsLabel": "هذه الدعوة مخصصة لـ {count} من الضيوف"
   },
   "couple": {
-    "eyebrow": "بمعية عائلتيهما الكريمتين"
+    "eyebrow": "بمعية عائلتيهما الكريمتين",
+    "groomParents": "جابر وحياة",
+    "groomFamilyName": "إلّيه",
+    "brideParents": "طوني ووفاء",
+    "brideFamilyName": "داغر",
+    "inviteMessage": "يتشرفان بدعوتكم للاحتفال بزفافهما"
   },
   "countdown": {
     "heading": "العد التنازلي لكلمة \"نعم\"",
@@ -24,6 +31,13 @@
   "reception": {
     "eyebrow": "حفل الاستقبال",
     "openInMaps": "فتح في خرائط جوجل"
+  },
+  "location": {
+    "eyebrow": "الموقع",
+    "heading": "كيفية الوصول",
+    "addressLabel": "العنوان",
+    "ceremonyDescription": "سنتبادل عهود الزواج محاطين بمن نحب.",
+    "receptionDescription": "عشاء ورقص وليلة لا تُنسى."
   },
   "rsvp": {
     "eyebrow": "تأكيد الحضور",
@@ -44,8 +58,10 @@
   },
   "gift": {
     "eyebrow": "هدية العرس",
-    "heading": "نقطة",
+    "heading": "Whish Money",
     "body": "حضوركم هو أجمل هدية. وإن رغبتم بتكريمنا أكثر، يسعدنا استقبال مساهمتكم عبر Whish.",
+    "whishLabel": "Whish Money",
+    "whishNumberLabel": "رقم Whish",
     "sendVia": "إرسال عبر Whish",
     "comingSoon": "الدفع داخل التطبيق قريبًا — يمكنكم حاليًا الضغط أدناه لفتح Whish برقمنا."
   },

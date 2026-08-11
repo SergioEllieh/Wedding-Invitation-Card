@@ -16,7 +16,7 @@ export default function Countdown({ weddingDate }: { weddingDate: string }) {
   ];
 
   return (
-    <section className="bg-paper px-6 py-24 text-center">
+    <section className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-2xl">
         <h2 className="section-heading">{t("countdown.heading")}</h2>
         <div className="divider-vine my-6" />

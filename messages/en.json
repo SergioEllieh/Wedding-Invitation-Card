@@ -5,10 +5,17 @@
   },
   "invitation": {
     "youAreInvited": "You are warmly invited",
+    "dear": "Dear {name},",
+    "delighted": "We would be delighted to celebrate our wedding with you.",
     "maxGuestsLabel": "This invitation is for {count} guest(s)"
   },
   "couple": {
-    "eyebrow": "Together with their families"
+    "eyebrow": "Together with their families",
+    "groomParents": "Jaber & Hayat",
+    "groomFamilyName": "Ellieh",
+    "brideParents": "Tony & Wafaa",
+    "brideFamilyName": "Dagher",
+    "inviteMessage": "joyfully invite you to celebrate their wedding"
   },
   "countdown": {
     "heading": "Counting down to \"I do\"",
@@ -24,6 +31,13 @@
   "reception": {
     "eyebrow": "The Reception",
     "openInMaps": "Open in Google Maps"
+  },
+  "location": {
+    "eyebrow": "Location",
+    "heading": "Getting There",
+    "addressLabel": "Address",
+    "ceremonyDescription": "We will exchange vows surrounded by the people we love.",
+    "receptionDescription": "Dinner, dancing, and a night to remember."
   },
   "rsvp": {
     "eyebrow": "RSVP",
@@ -44,8 +58,10 @@
   },
   "gift": {
     "eyebrow": "Wedding Gift",
-    "heading": "No2ta",
+    "heading": "Whish Money",
     "body": "Your presence is the greatest gift of all. Should you wish to honor us further, a contribution via Whish is warmly welcomed.",
+    "whishLabel": "Whish Money",
+    "whishNumberLabel": "Whish Number",
     "sendVia": "Send via Whish",
     "comingSoon": "In-app payment is coming soon — for now, tap below to open Whish with our number."
   },

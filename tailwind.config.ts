@@ -15,26 +15,26 @@ const config: Config = {
     extend: {
       colors: {
         ink: {
-          DEFAULT: "#14301F", // deep botanical green-black — primary dark surface
-          50: "#E7ECE8",
-          100: "#C7D3C9",
-          300: "#6F8A75",
-          500: "#2C4A34",
-          700: "#1B2E20",
-          900: "#0E1C13",
+          DEFAULT: "#F4EDE2", // dark warm taupe — main text
+          50: "#F4EDE2",
+          100: "#EFE5D2",
+          300: "#E8D5B7",
+          500: "#C9A84C", // antique gold
+          700: "#8B7D6B", // warm taupe
+          900: "#5F584F",
         },
         paper: {
-          DEFAULT: "#FBF7EF", // warm ivory — primary light surface
-          dim: "#F1EAD9",
+          DEFAULT: "#F4EDE2", // warm ivory — main background
+          dim: "#EFE5D2", // pearl ivory — paper texture
         },
         brass: {
-          DEFAULT: "#B08D57", // antique brass — structural accent (rules, labels, icons)
-          light: "#D8C39B",
-          dark: "#8A6A3B",
+          DEFAULT: "#D4AF37", // champagne gold
+          light: "#E8D5B7", // soft champagne
+          dark: "#C9A84C", // antique gold
         },
         signet: {
-          DEFAULT: "#6B2737", // burgundy wax-seal — reserved for the one signature moment
-          light: "#8C3A4B",
+          DEFAULT: "#C9A84C", // antique gold
+          light: "#E8D5B7",
         },
       },
       fontFamily: {

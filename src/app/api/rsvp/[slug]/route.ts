@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { Guest, Rsvp } from "@/lib/types";
 
+const PUBLIC_GUEST_COLUMNS =
+  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, preferred_locale, created_at";
+
 /**
  * GET /api/rsvp/[slug] — fetch the current RSVP state for a guest.
  * Used for client-side refresh; the initial page load already gets this
@@ -13,8 +16,8 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
   const { data: guest } = await supabase
     .from("guests")
-    .select("*")
-    .eq("slug", slug)
+    .select(PUBLIC_GUEST_COLUMNS)
+    .eq("invite_slug", slug)
     .maybeSingle<Guest>();
 
   if (!guest) {

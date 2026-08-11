@@ -8,7 +8,7 @@ export default function ThankYou({ couple }: { couple: CoupleSettings }) {
   const t = useTranslations();
 
   return (
-    <section className="bg-ink px-6 py-32 text-center text-paper">
+    <section className="px-6 py-32 text-center text-ink-700">
       <SectionReveal className="mx-auto max-w-lg">
         <h2 className="font-display text-3xl md:text-4xl">{t("thankYou.heading")}</h2>
         {couple.closing_message && (

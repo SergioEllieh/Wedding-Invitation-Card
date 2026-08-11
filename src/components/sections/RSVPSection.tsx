@@ -41,7 +41,7 @@ export default function RSVPSection({
 function ConfirmationView({ rsvp, onEdit }: { rsvp: Rsvp; onEdit: () => void }) {
   const t = useTranslations();
   return (
-    <section id="rsvp" className="bg-paper px-6 py-24 text-center">
+    <section id="rsvp" className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-lg">
         <p className="eyebrow">{t("rsvp.eyebrow")}</p>
         <h2 className="section-heading mt-3">{t("rsvp.confirmationTitle")}</h2>
@@ -117,7 +117,7 @@ function RsvpForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          slug: guest.slug,
+          invite_slug: guest.invite_slug,
           status,
           attending_count: status === "yes" ? attendingCount : 0,
           guest_names: status === "yes" ? guestNames : [],
@@ -140,7 +140,7 @@ function RsvpForm({
   }
 
   return (
-    <section id="rsvp" className="bg-paper px-6 py-24">
+    <section id="rsvp" className="px-6 py-24">
       <SectionReveal className="mx-auto max-w-lg text-center">
         <p className="eyebrow">{t("rsvp.eyebrow")}</p>
         <h2 className="section-heading mt-3">{t("rsvp.heading")}</h2>
@@ -236,7 +236,7 @@ function RsvpForm({
           <button
             type="submit"
             disabled={status === "pending" || isSubmitting}
-            className="w-full rounded-full bg-ink px-6 py-4 text-sm uppercase tracking-widest2 text-paper transition disabled:opacity-40"
+            className="w-full rounded-full bg-brass px-6 py-4 text-sm uppercase tracking-widest2 text-ink-900 transition disabled:opacity-40"
           >
             {isSubmitting ? "…" : initialRsvp ? t("rsvp.update") : t("rsvp.submit")}
           </button>
@@ -261,7 +261,7 @@ function ChoiceButton({
       onClick={onClick}
       className={`rounded-full border px-6 py-3 text-sm font-medium transition ${
         active
-          ? "border-ink bg-ink text-paper"
+          ? "border-brass bg-brass text-ink-900"
           : "border-brass/40 text-ink-500 hover:border-brass"
       }`}
     >

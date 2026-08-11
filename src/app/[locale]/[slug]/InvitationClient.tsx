@@ -37,11 +37,10 @@ export default function InvitationClient({ guest, rsvp, events, couple, gallery 
 
       {isOpened && (
         <>
-          <InvitationHeader guest={guest} />
           <CoupleSection couple={couple} />
+          <InvitationHeader guest={guest} />
           <Countdown weddingDate={couple.wedding_date} />
-          {ceremony && <EventSection event={ceremony} eyebrowKey="ceremony.eyebrow" tone="light" />}
-          {reception && <EventSection event={reception} eyebrowKey="reception.eyebrow" tone="dark" />}
+          <EventSection ceremony={ceremony} reception={reception} />
           <RSVPSection guest={guest} initialRsvp={rsvp} />
           <GiftSection guest={guest} couple={couple} />
           <Gallery images={gallery} />

@@ -15,7 +15,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   if (images.length === 0) return null;
 
   return (
-    <section className="bg-paper px-6 py-24">
+    <section className="px-6 py-24">
       <SectionReveal className="mx-auto max-w-4xl text-center">
         <p className="eyebrow">{t("gallery.eyebrow")}</p>
         <h2 className="section-heading mt-3">{t("gallery.heading")}</h2>

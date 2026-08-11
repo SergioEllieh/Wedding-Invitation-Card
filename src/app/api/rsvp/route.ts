@@ -4,8 +4,11 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { sendRsvpNotification } from "@/lib/resend";
 import type { Guest, Rsvp } from "@/lib/types";
 
+const PUBLIC_GUEST_COLUMNS =
+  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, preferred_locale, created_at";
+
 const rsvpSchema = z.object({
-  slug: z.string().min(1),
+  invite_slug: z.string().min(1),
   status: z.enum(["yes", "no"]),
   attending_count: z.number().int().min(0),
   guest_names: z.array(z.string().min(1)).max(50).default([]),
@@ -14,9 +17,10 @@ const rsvpSchema = z.object({
 
 /**
  * POST /api/rsvp — create or update the RSVP for the guest identified by
- * `slug`. Upserts on `guest_id` so re-submitting edits the existing row.
- * `attending_count` is re-validated server-side against `guests.max_guests`
- * (never trust the client value) and the DB trigger enforces it again.
+ * `invite_slug`. Upserts on `guest_id` so re-submitting edits the existing
+ * row. `attending_count` is re-validated server-side against
+ * `guests.max_guests` (never trust the client value) and the DB trigger
+ * enforces it again as defense-in-depth.
  */
 export async function POST(request: NextRequest) {
   const json = await request.json().catch(() => null);
@@ -25,13 +29,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid RSVP payload" }, { status: 400 });
   }
 
-  const { slug, status, attending_count, guest_names, message } = parsed.data;
+  const { invite_slug, status, attending_count, guest_names, message } = parsed.data;
   const supabase = createServiceClient();
 
   const { data: guest } = await supabase
     .from("guests")
-    .select("*")
-    .eq("slug", slug)
+    .select(PUBLIC_GUEST_COLUMNS)
+    .eq("invite_slug", invite_slug)
     .maybeSingle<Guest>();
 
   if (!guest) {

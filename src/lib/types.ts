@@ -8,8 +8,10 @@ export type Locale = "en" | "ar";
 
 export interface Guest {
   id: string;
-  slug: string; // used in the invitation URL, e.g. /en/az7f2q
-  display_name: string; // "The Haddad Family", "Nour & Karim", etc.
+  invite_slug: string; // URL-friendly, name-based slug, e.g. /invite/nemer-ellieh
+  guest_name: string | null;
+  family_name: string | null;
+  display_name: string; // "The Haddad Family", "Nour & Karim", etc. — what the UI renders.
   invitation_message: string | null;
   max_guests: number;
   invited_by: InvitedBy;

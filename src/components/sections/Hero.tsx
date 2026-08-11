@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { useAudio } from "@/context/AudioProvider";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { CoupleSettings } from "@/lib/types";
+import HeroBackground from "./HeroBackground";
 
 /**
  * Full-screen landing. The wax-seal button is the signature moment: tapping
@@ -24,13 +25,6 @@ export default function Hero({
   const { unlockAndPlay } = useAudio();
   const t = useTranslations();
 
-  const weddingDate = new Date(couple.wedding_date);
-  const formattedDate = weddingDate.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
   function handleTapToOpen() {
     if (isOpening) return;
     setIsOpening(true);
@@ -39,8 +33,8 @@ export default function Hero({
   }
 
   return (
-    <section className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-ink px-6 text-center text-paper">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,theme(colors.ink.500),theme(colors.ink.900))]" />
+    <section className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 text-center text-paper">
+      <HeroBackground isOpening={isOpening} />
 
       <motion.div
         className="relative z-10 flex flex-col items-center gap-6"
@@ -48,7 +42,24 @@ export default function Hero({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
       >
-        <p className="eyebrow text-brass-light">{t("hero.savedDate")}</p>
+        <AnimatePresence>
+          {isOpening && (
+            <motion.p
+              dir="rtl"
+              lang="ar"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-2 max-w-xs font-script text-lg italic leading-relaxed text-brass-light sm:max-w-sm sm:text-xl"
+            >
+              «إِذاً لَيْسَا بَعْدُ اثْنَيْنِ بَلْ جَسَدٌ وَاحِدٌ.
+              <br />
+              فَالَّذِي جَمَعَهُ اللَّهُ لاَ يُفَرِّقُهُ إِنْسَانٌ»
+              <br />
+              — متى ١٩:٦
+            </motion.p>
+          )}
+        </AnimatePresence>
 
         <h1 className="font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
           <span className="block">{couple.bride_name}</span>
@@ -58,9 +69,7 @@ export default function Hero({
           <span className="block">{couple.groom_name}</span>
         </h1>
 
-        <p className="font-body text-sm tracking-widest2 uppercase text-ink-100">
-          {formattedDate}
-        </p>
+        <p className="font-script text-xl italic text-brass-light sm:text-2xl">are getting married!</p>
 
         <AnimatePresence>
           {!isOpening && (
@@ -71,18 +80,9 @@ export default function Hero({
               className="group relative mt-6 flex h-24 w-24 items-center justify-center rounded-full border border-brass/70"
               aria-label={t("hero.tapToOpen")}
             >
-              <span
-                className={isOpening ? "animate-seal-crack" : ""}
-                aria-hidden
-              >
-                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                  <circle cx="20" cy="20" r="19" stroke="currentColor" className="text-brass" />
-                  <path
-                    d="M12 20c2-4 6-4 8 0s6 4 8 0"
-                    stroke="currentColor"
-                    className="text-brass"
-                    strokeWidth="1.5"
-                  />
+              <span aria-hidden>
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" className="text-brass">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                 </svg>
               </span>
               <span className="absolute -bottom-8 whitespace-nowrap text-xs uppercase tracking-widest2 text-brass-light">

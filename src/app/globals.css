@@ -20,6 +20,80 @@ body {
   @apply bg-paper text-ink-700 font-body antialiased;
 }
 
+.invite-viewport {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(206, 195, 176, 0.22), transparent 46%),
+    radial-gradient(circle at 88% 76%, rgba(206, 195, 176, 0.16), transparent 42%),
+    #f1eee8;
+  padding: 0;
+}
+
+.invite-card {
+  width: min(100%, 540px);
+  position: relative;
+  overflow: visible;
+  background: #fdfbf7;
+  box-shadow: 0 24px 60px rgba(40, 26, 12, 0.12);
+}
+
+.invite-scroll-stage {
+  position: relative;
+}
+
+.invite-hero-layer {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.invite-hero-layer > section {
+  min-height: 100%;
+}
+
+.invite-content-layer {
+  position: relative;
+  z-index: 20;
+  margin-top: -44px;
+  padding-top: 26px;
+  background: #fdfbf7;
+}
+
+.invite-content-layer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -46px;
+  height: 62px;
+  background: #fdfbf7;
+  clip-path: polygon(0% 70%, 8% 60%, 16% 67%, 25% 58%, 34% 65%, 43% 56%, 52% 63%, 61% 55%, 70% 62%, 79% 57%, 88% 64%, 94% 58%, 100% 66%, 100% 100%, 0% 100%);
+}
+
+@media (max-width: 767px) {
+  .invite-viewport {
+    background: #fdfbf7;
+  }
+
+  .invite-card {
+    width: 100%;
+    box-shadow: none;
+  }
+
+  .invite-content-layer {
+    margin-top: -34px;
+  }
+
+  .invite-content-layer::before {
+    top: -40px;
+    height: 56px;
+  }
+}
+
 /* Respect reduced-motion preference across the whole site */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -37,7 +111,7 @@ body {
 }
 
 .eyebrow {
-  @apply font-body text-xs tracking-widest2 uppercase text-brass-dark;
+  @apply font-body text-xs tracking-widest2 uppercase text-brass;
 }
 
 .divider-vine {
@@ -46,7 +120,7 @@ body {
 
 /* Visible keyboard focus, kept elegant rather than the harsh browser default */
 :focus-visible {
-  outline: 2px solid theme("colors.brass.DEFAULT");
+  outline: 2px solid theme("colors.signet.DEFAULT");
   outline-offset: 3px;
   border-radius: 2px;
 }
