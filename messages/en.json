@@ -1,0 +1,67 @@
+{
+  "hero": {
+    "tapToOpen": "Tap to Open",
+    "savedDate": "Save the Date"
+  },
+  "invitation": {
+    "youAreInvited": "You are warmly invited",
+    "maxGuestsLabel": "This invitation is for {count} guest(s)"
+  },
+  "couple": {
+    "eyebrow": "Together with their families"
+  },
+  "countdown": {
+    "heading": "Counting down to \"I do\"",
+    "days": "Days",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds"
+  },
+  "ceremony": {
+    "eyebrow": "The Ceremony",
+    "openInMaps": "Open in Google Maps"
+  },
+  "reception": {
+    "eyebrow": "The Reception",
+    "openInMaps": "Open in Google Maps"
+  },
+  "rsvp": {
+    "eyebrow": "RSVP",
+    "heading": "Will you join us?",
+    "yes": "Joyfully accept",
+    "no": "Regretfully decline",
+    "guestCountLabel": "Number of guests attending",
+    "guestNamesLabel": "Guest names (optional)",
+    "guestNamesPlaceholder": "Add a name and press enter",
+    "messageLabel": "A message for the couple (optional)",
+    "submit": "Send RSVP",
+    "update": "Update RSVP",
+    "editCta": "Edit your response",
+    "confirmationTitle": "Thank you!",
+    "confirmationYes": "We can't wait to celebrate with you.",
+    "confirmationNo": "You'll be missed — thank you for letting us know.",
+    "maxExceeded": "This invitation allows up to {max} guest(s)."
+  },
+  "gift": {
+    "eyebrow": "Wedding Gift",
+    "heading": "No2ta",
+    "body": "Your presence is the greatest gift of all. Should you wish to honor us further, a contribution via Whish is warmly welcomed.",
+    "sendVia": "Send via Whish",
+    "comingSoon": "In-app payment is coming soon — for now, tap below to open Whish with our number."
+  },
+  "gallery": {
+    "eyebrow": "Gallery",
+    "heading": "Moments we cherish"
+  },
+  "thankYou": {
+    "heading": "With love and gratitude",
+    "signature": "{bride} & {groom}"
+  },
+  "music": {
+    "mute": "Mute music",
+    "unmute": "Play music"
+  },
+  "language": {
+    "label": "Language"
+  }
+}

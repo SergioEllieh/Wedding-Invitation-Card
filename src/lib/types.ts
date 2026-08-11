@@ -1,0 +1,66 @@
+/**
+ * Shared domain types. Mirrors the Supabase schema in /supabase/schema.sql.
+ */
+
+export type InvitedBy = "bride" | "groom";
+export type RsvpStatus = "pending" | "yes" | "no";
+export type Locale = "en" | "ar";
+
+export interface Guest {
+  id: string;
+  slug: string; // used in the invitation URL, e.g. /en/az7f2q
+  display_name: string; // "The Haddad Family", "Nour & Karim", etc.
+  invitation_message: string | null;
+  max_guests: number;
+  invited_by: InvitedBy;
+  preferred_locale: Locale | null;
+  created_at: string;
+}
+
+export interface Rsvp {
+  id: string;
+  guest_id: string;
+  status: RsvpStatus;
+  attending_count: number;
+  guest_names: string[] | null;
+  message: string | null;
+  responded_at: string | null;
+  updated_at: string;
+}
+
+export interface WeddingEvent {
+  id: string;
+  kind: "ceremony" | "reception";
+  name: string;
+  starts_at: string; // ISO timestamp
+  venue_name: string;
+  address: string;
+  maps_url: string;
+}
+
+export interface GalleryImage {
+  id: string;
+  storage_path: string; // path within the Supabase Storage bucket
+  alt_text: string | null;
+  sort_order: number;
+}
+
+export interface CoupleSettings {
+  id: string;
+  bride_name: string;
+  groom_name: string;
+  wedding_date: string; // ISO timestamp, used for the countdown
+  couple_photo_path: string | null;
+  bride_whish_phone: string | null;
+  groom_whish_phone: string | null;
+  closing_message: string | null;
+}
+
+/** Shape returned by GET /api/rsvp/[slug] — everything a page needs to render for one guest. */
+export interface InvitationPayload {
+  guest: Guest;
+  rsvp: Rsvp | null;
+  events: WeddingEvent[];
+  couple: CoupleSettings;
+  gallery: GalleryImage[];
+}

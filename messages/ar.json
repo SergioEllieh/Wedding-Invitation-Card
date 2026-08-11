@@ -1,0 +1,67 @@
+{
+  "hero": {
+    "tapToOpen": "اضغط للفتح",
+    "savedDate": "احفظوا التاريخ"
+  },
+  "invitation": {
+    "youAreInvited": "أنتم مدعوون بكل حب",
+    "maxGuestsLabel": "هذه الدعوة مخصصة لـ {count} من الضيوف"
+  },
+  "couple": {
+    "eyebrow": "بمعية عائلتيهما الكريمتين"
+  },
+  "countdown": {
+    "heading": "العد التنازلي لكلمة \"نعم\"",
+    "days": "أيام",
+    "hours": "ساعات",
+    "minutes": "دقائق",
+    "seconds": "ثواني"
+  },
+  "ceremony": {
+    "eyebrow": "حفل الزفاف",
+    "openInMaps": "فتح في خرائط جوجل"
+  },
+  "reception": {
+    "eyebrow": "حفل الاستقبال",
+    "openInMaps": "فتح في خرائط جوجل"
+  },
+  "rsvp": {
+    "eyebrow": "تأكيد الحضور",
+    "heading": "هل ستكونون معنا؟",
+    "yes": "نتشرف بالحضور",
+    "no": "نعتذر عن الحضور",
+    "guestCountLabel": "عدد الضيوف الحاضرين",
+    "guestNamesLabel": "أسماء الضيوف (اختياري)",
+    "guestNamesPlaceholder": "أضف اسمًا واضغط إدخال",
+    "messageLabel": "رسالة للعروسين (اختياري)",
+    "submit": "إرسال التأكيد",
+    "update": "تحديث التأكيد",
+    "editCta": "تعديل ردكم",
+    "confirmationTitle": "شكرًا لكم!",
+    "confirmationYes": "لا يسعنا الانتظار للاحتفال معكم.",
+    "confirmationNo": "سنفتقدكم — شكرًا لإعلامنا.",
+    "maxExceeded": "تسمح هذه الدعوة بحد أقصى {max} من الضيوف."
+  },
+  "gift": {
+    "eyebrow": "هدية العرس",
+    "heading": "نقطة",
+    "body": "حضوركم هو أجمل هدية. وإن رغبتم بتكريمنا أكثر، يسعدنا استقبال مساهمتكم عبر Whish.",
+    "sendVia": "إرسال عبر Whish",
+    "comingSoon": "الدفع داخل التطبيق قريبًا — يمكنكم حاليًا الضغط أدناه لفتح Whish برقمنا."
+  },
+  "gallery": {
+    "eyebrow": "معرض الصور",
+    "heading": "لحظات نعتز بها"
+  },
+  "thankYou": {
+    "heading": "بكل الحب والامتنان",
+    "signature": "{bride} و {groom}"
+  },
+  "music": {
+    "mute": "كتم الموسيقى",
+    "unmute": "تشغيل الموسيقى"
+  },
+  "language": {
+    "label": "اللغة"
+  }
+}

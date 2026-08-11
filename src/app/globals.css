@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: "Fraunces", serif;
+  --font-script: "Cormorant Garamond", serif;
+  --font-body: "Manrope", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html[dir="rtl"] body {
+  font-feature-settings: "ss01" 1;
+}
+
+body {
+  @apply bg-paper text-ink-700 font-body antialiased;
+}
+
+/* Respect reduced-motion preference across the whole site */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.section-heading {
+  @apply font-display text-3xl md:text-5xl text-ink-700;
+}
+
+.eyebrow {
+  @apply font-body text-xs tracking-widest2 uppercase text-brass-dark;
+}
+
+.divider-vine {
+  @apply mx-auto h-px w-24 bg-brass/60;
+}
+
+/* Visible keyboard focus, kept elegant rather than the harsh browser default */
+:focus-visible {
+  outline: 2px solid theme("colors.brass.DEFAULT");
+  outline-offset: 3px;
+  border-radius: 2px;
+}
