@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import Hero from "@/components/sections/Hero";
-import InvitationHeader from "@/components/sections/InvitationHeader";
 import CoupleSection from "@/components/sections/CoupleSection";
 import Countdown from "@/components/sections/Countdown";
 import EventSection from "@/components/sections/EventSection";
 import RSVPSection from "@/components/sections/RSVPSection";
-import LocationSection from "@/components/sections/LocationSection";
 import GiftSection from "@/components/sections/GiftSection";
 import Gallery from "@/components/sections/Gallery";
 import ThankYou from "@/components/sections/ThankYou";
@@ -44,11 +42,9 @@ export default function InvitationClient({ guest, rsvp, events, couple, gallery 
           {isOpened && (
             <div className="invite-content-layer">
               <CoupleSection couple={couple} />
-              <InvitationHeader guest={guest} />
               <Countdown weddingDate={couple.wedding_date} />
               <EventSection ceremony={ceremony} reception={reception} />
               <RSVPSection guest={guest} initialRsvp={rsvp} />
-              <LocationSection ceremony={ceremony} reception={reception} />
               <GiftSection guest={guest} couple={couple} />
               <Gallery images={gallery} />
               <ThankYou couple={couple} />

@@ -326,10 +326,12 @@ function ScratchCircle({
 
 export default function ScratchDate() {
   const reducedMotion = useReducedMotion();
+  const sectionRef = useRef<HTMLDivElement | null>(null);
 
   const [revealed, setRevealed] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const [showBurst, setShowBurst] = useState(false);
+  const [isScrollLocked, setIsScrollLocked] = useState(false);
 
   const allRevealed = revealed.every(Boolean);
 
@@ -360,8 +362,50 @@ export default function ScratchDate() {
     return () => window.clearTimeout(timeout);
   }, [allRevealed, hasCelebrated, reducedMotion]);
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || allRevealed) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setIsScrollLocked(true);
+      },
+      { threshold: 0.55 },
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [allRevealed]);
+
+  useEffect(() => {
+    if (!isScrollLocked || allRevealed) {
+      setIsScrollLocked(false);
+      return;
+    }
+
+    const originalOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+
+    const preventScroll = (event: Event) => event.preventDefault();
+    const preventKeyboardScroll = (event: KeyboardEvent) => {
+      if (["ArrowDown", "PageDown", "End", "Home"].includes(event.key)) event.preventDefault();
+      if (event.key === " " && event.target !== document.activeElement) event.preventDefault();
+    };
+
+    window.addEventListener("wheel", preventScroll, { passive: false });
+    window.addEventListener("touchmove", preventScroll, { passive: false });
+    window.addEventListener("keydown", preventKeyboardScroll);
+
+    return () => {
+      document.documentElement.style.overflow = originalOverflow;
+      window.removeEventListener("wheel", preventScroll);
+      window.removeEventListener("touchmove", preventScroll);
+      window.removeEventListener("keydown", preventKeyboardScroll);
+    };
+  }, [allRevealed, isScrollLocked]);
+
   return (
-    <div className="relative mt-8 w-full max-w-3xl overflow-x-clip text-center">
+    <div ref={sectionRef} className="relative mt-8 w-full max-w-3xl overflow-x-clip text-center">
       <AnimatePresence mode="wait">
         {!allRevealed ? (
           <motion.div
@@ -416,14 +460,14 @@ export default function ScratchDate() {
           >
             <div className="flex items-center gap-4" aria-hidden>
               <div className="h-px flex-1 bg-gradient-to-r from-transparent via-brass-dark/70 to-brass-dark/20" />
-              <span className="font-display text-3xl uppercase tracking-[0.2em] text-brass-dark sm:text-4xl">
-                Friday
+              <span className="font-script text-4xl italic tracking-[0.12em] text-brass-dark sm:text-5xl">
+                Saturday
               </span>
               <div className="h-px flex-1 bg-gradient-to-l from-transparent via-brass-dark/70 to-brass-dark/20" />
             </div>
 
-            <p className="mt-5 font-display text-[clamp(2rem,7.4vw,3.35rem)] uppercase tracking-[0.12em] text-brass-dark">
-              July 17 2027
+            <p className="mt-5 font-display text-[clamp(2rem,7.4vw,3.35rem)] font-normal uppercase tracking-[0.12em] text-brass-dark">
+              17 July 2027
             </p>
           </motion.div>
         )}

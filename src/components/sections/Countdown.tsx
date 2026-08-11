@@ -14,7 +14,7 @@ export default function Countdown({ weddingDate }: { weddingDate: string }) {
     { value: minutes, label: t("countdown.minutes") },
     { value: seconds, label: t("countdown.seconds") },
   ];
-
+  
   return (
     <section className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-2xl">
@@ -23,18 +23,26 @@ export default function Countdown({ weddingDate }: { weddingDate: string }) {
         {isPast ? (
           <p className="font-script text-3xl italic text-brass-dark">&mdash;</p>
         ) : (
-          <div className="mt-8 grid grid-cols-4 gap-3 sm:gap-6">
-            {units.map((unit) => (
-              <div key={unit.label} className="flex flex-col items-center">
-                <span className="font-display text-3xl text-ink-700 sm:text-5xl tabular-nums">
-                  {String(unit.value).padStart(2, "0")}
-                </span>
-                <span className="mt-2 text-[10px] uppercase tracking-widest2 text-brass-dark sm:text-xs">
-                  {unit.label}
-                </span>
-              </div>
-            ))}
-          </div>
+          <>
+            <div className="mt-8 grid grid-cols-4 gap-3 sm:gap-6">
+              {units.map((unit) => (
+                <div
+                  key={unit.label}
+                  className="flex min-w-0 flex-col items-center rounded-2xl border border-brass/30 bg-paper-dim/45 px-2 py-5 shadow-[0_8px_20px_rgba(70,46,12,0.08)] sm:px-4 sm:py-6"
+                >
+                  <span className="font-display text-3xl text-ink-700 sm:text-5xl tabular-nums">
+                    {String(unit.value).padStart(2, "0")}
+                  </span>
+                  <span className="mt-2 text-[10px] uppercase tracking-widest2 text-brass-dark sm:text-xs">
+                    {unit.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-6 font-script text-2xl italic text-brass-dark sm:text-3xl">
+              Until Our Wedding Day
+            </p>
+          </>
         )}
       </SectionReveal>
     </section>

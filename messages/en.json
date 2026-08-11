@@ -18,18 +18,18 @@
     "inviteMessage": "joyfully invite you to celebrate their wedding"
   },
   "countdown": {
-    "heading": "Counting down to \"I do\"",
+    "heading": "CountDown",
     "days": "Days",
     "hours": "Hours",
     "minutes": "Minutes",
     "seconds": "Seconds"
   },
   "ceremony": {
-    "eyebrow": "The Ceremony",
+    "eyebrow": "Ceremony",
     "openInMaps": "Open in Google Maps"
   },
   "reception": {
-    "eyebrow": "The Reception",
+    "eyebrow": "Reception",
     "openInMaps": "Open in Google Maps"
   },
   "location": {

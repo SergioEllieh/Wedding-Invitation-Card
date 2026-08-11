@@ -14,14 +14,14 @@ export default function HeroBackground({ isOpening = false }: { isOpening?: bool
         <motion.div
           key={HERO_IMAGE}
           className="absolute inset-0"
-          style={{ willChange: "transform" }}
-          initial={{ opacity: 0, scale: 1, x: 0, y: 0 }}
+          style={{ willChange: "transform, filter" }}
+          initial={{ opacity: 0, scale: 1.04, x: 0, y: 0, filter: "blur(10px)" }}
           animate={
             isOpening
-              ? { opacity: 1, scale: 1.15, x: 0, y: 0 }
+              ? { opacity: 1, scale: 1.15, x: 0, y: 0, filter: "blur(0px)" }
               : shouldReduceMotion
-                ? { opacity: 1, scale: 1, x: 0, y: 0 }
-                : { opacity: 1, scale: [1, 1.08, 1], x: [0, -12, 0], y: [0, -8, 0] }
+                ? { opacity: 1, scale: 1.04, x: 0, y: 0, filter: "blur(10px)" }
+                : { opacity: 1, scale: [1.04, 1.1, 1.04], x: [0, -12, 0], y: [0, -8, 0], filter: "blur(10px)" }
           }
           exit={{ opacity: 0 }}
           transition={

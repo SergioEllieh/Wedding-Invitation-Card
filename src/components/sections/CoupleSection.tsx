@@ -54,15 +54,16 @@ export default function CoupleSection({ couple }: { couple: CoupleSettings }) {
           </div>
         </div>
 
-        <h2 className="mt-10 flex flex-wrap items-center justify-center gap-3 font-script text-4xl italic text-brass-dark sm:text-5xl">
+        <h2 className="mt-10 flex flex-wrap items-center justify-center gap-3 font-display text-4xl italic text-brass-dark sm:text-5xl">
           <span>{couple.groom_name}</span>
           <span className="text-2xl not-italic text-ink-500/60 sm:text-3xl">&amp;</span>
           <span>{couple.bride_name}</span>
         </h2>
 
         <p className="mt-8 max-w-xl font-body text-base leading-relaxed !text-ink-700 sm:text-lg">
-          joyfully invite you to celebrate their wedding
+          joyfully invite you to celebrate their wedding celebration
         </p>
+        <p className="mt-4 text-center font-display text-sm tracking-[0.3em] text-brass-dark">ON</p>
 
         <ScratchDate />
       </SectionReveal>
