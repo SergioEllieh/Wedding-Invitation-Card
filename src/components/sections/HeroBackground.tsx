@@ -1,31 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
-const HERO_IMAGES = [
-  "/images/hero-bg-a.jpeg",
-  "/images/hero-bg-3.jpeg",
-  "/images/hero-bg-c.jpeg",
-];
+const HERO_IMAGE = "/images/hero-bg-3.jpeg";
 
 export default function HeroBackground({ isOpening = false }: { isOpening?: boolean }) {
-  const [imageIndex, setImageIndex] = useState(0);
   const shouldReduceMotion = useReducedMotion();
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setImageIndex((i) => (i + 1) % HERO_IMAGES.length);
-    }, 10000);
-    return () => clearInterval(id);
-  }, []);
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden">
       <AnimatePresence>
         <motion.div
-          key={imageIndex}
+          key={HERO_IMAGE}
           className="absolute inset-0"
           style={{ willChange: "transform" }}
           initial={{ opacity: 0, scale: 1, x: 0, y: 0 }}
@@ -49,7 +36,7 @@ export default function HeroBackground({ isOpening = false }: { isOpening?: bool
           }
         >
           <Image
-            src={HERO_IMAGES[imageIndex] as string}
+            src={HERO_IMAGE}
             alt=""
             fill
             priority

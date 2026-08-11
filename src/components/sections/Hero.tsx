@@ -43,35 +43,6 @@ export default function Hero({
         transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
       >
         <AnimatePresence>
-          {isOpening && (
-            <motion.p
-              dir="rtl"
-              lang="ar"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-2 max-w-xs font-script text-lg italic leading-relaxed text-brass-light sm:max-w-sm sm:text-xl"
-            >
-              «إِذاً لَيْسَا بَعْدُ اثْنَيْنِ بَلْ جَسَدٌ وَاحِدٌ.
-              <br />
-              فَالَّذِي جَمَعَهُ اللَّهُ لاَ يُفَرِّقُهُ إِنْسَانٌ»
-              <br />
-              — متى ١٩:٦
-            </motion.p>
-          )}
-        </AnimatePresence>
-
-        <h1 className="font-display text-4xl leading-tight sm:text-5xl md:text-6xl">
-          <span className="block">{couple.bride_name}</span>
-          <span className="my-2 block font-script text-3xl italic text-brass-light sm:text-4xl">
-            &amp;
-          </span>
-          <span className="block">{couple.groom_name}</span>
-        </h1>
-
-        <p className="font-script text-xl italic text-brass-light sm:text-2xl">are getting married!</p>
-
-        <AnimatePresence>
           {!isOpening && (
             <motion.button
               type="button"
@@ -92,6 +63,30 @@ export default function Hero({
           )}
         </AnimatePresence>
       </motion.div>
+
+      <AnimatePresence>
+        {isOpening && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-x-0 bottom-16 z-20 flex flex-col items-center text-brass-light"
+          >
+            <p className="text-[11px] uppercase tracking-widest2">Scroll</p>
+            <motion.div
+              className="mt-1"
+              animate={{ y: [0, 6, 0], opacity: [0.35, 1, 0.35] }}
+              transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+              aria-hidden
+            >
+              <svg width="42" height="28" viewBox="0 0 42 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 8L21 20L36 8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

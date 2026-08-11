@@ -5,7 +5,6 @@ import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { SetHtmlLangDir } from "@/lib/i18n/SetHtmlLangDir";
 import { AudioProvider } from "@/context/AudioProvider";
 import MusicToggle from "@/components/ui/MusicToggle";
-import LanguageSwitcher from "@/components/ui/LanguageSwitcher";
 
 /**
  * Shared chrome (i18n context, <html lang/dir> sync, audio context, floating
@@ -26,10 +25,7 @@ export function InvitationChrome({
       <SetHtmlLangDir locale={locale} />
       <I18nProvider locale={locale} messages={messages}>
         <AudioProvider>
-          <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-between p-4 md:p-6 pointer-events-none">
-            <div className="pointer-events-auto">
-              <LanguageSwitcher currentLocale={locale} />
-            </div>
+          <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-end p-4 md:p-6 pointer-events-none">
             <div className="pointer-events-auto">
               <MusicToggle />
             </div>
