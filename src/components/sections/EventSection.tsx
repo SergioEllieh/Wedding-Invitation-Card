@@ -19,7 +19,8 @@ export default function EventSection({
   return (
     <section className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-4xl">
-        <h2 className="section-heading !text-ink-700 mb-10">Location</h2>
+        <h2 className="section-heading !text-ink-700">Location</h2>
+        <div className="divider-vine my-6" />
         <div className="grid gap-8 md:grid-cols-2">
           {ceremony && <EventCard event={ceremony} eyebrowKey="ceremony.eyebrow" />}
           {reception && <EventCard event={reception} eyebrowKey="reception.eyebrow" />}

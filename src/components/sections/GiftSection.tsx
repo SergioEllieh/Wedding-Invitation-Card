@@ -34,7 +34,7 @@ export default function GiftSection({
         <p className="font-body text-base opacity-85">{t("gift.body")}</p>
 
         <div className="mt-8 flex justify-center">
-          <div className="w-full max-w-sm rounded-2xl border-2 border-brass bg-paper p-8 text-center">
+          <div className="w-full max-w-sm rounded-2xl border-2 border-brass p-8 text-center">
             <p className="font-display text-2xl text-brass-light">{t("gift.whishLabel")}</p>
             <p className="mt-3 font-body text-lg opacity-80">{t("gift.whishNumberLabel")}</p>
             <a

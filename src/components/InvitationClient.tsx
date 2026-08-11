@@ -44,8 +44,8 @@ export default function InvitationClient({ guest, rsvp, events, couple, gallery 
               <CoupleSection couple={couple} />
               <Countdown weddingDate={couple.wedding_date} />
               <EventSection ceremony={ceremony} reception={reception} />
-              <RSVPSection guest={guest} initialRsvp={rsvp} />
               <GiftSection guest={guest} couple={couple} />
+              <RSVPSection guest={guest} initialRsvp={rsvp} />
               <Gallery images={gallery} />
               <ThankYou couple={couple} />
             </div>
