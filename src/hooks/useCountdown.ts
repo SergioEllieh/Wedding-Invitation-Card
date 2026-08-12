@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 
 interface TimeLeft {
   days: number;
@@ -42,16 +42,13 @@ function subscribe(callback: () => void) {
 
 /** Ticking countdown to a target ISO date string. SSR-safe via useSyncExternalStore. */
 export function useCountdown(targetIso: string): TimeLeft {
-  const targetRef = useRef<Date>(undefined);
-  if (!targetRef.current || targetRef.current.getTime() !== new Date(targetIso).getTime()) {
-    targetRef.current = new Date(targetIso);
-  }
+  const targetDate = useMemo(() => new Date(targetIso), [targetIso]);
   const cachedRef = useRef<TimeLeft>(SERVER_SNAPSHOT);
 
   return useSyncExternalStore(
     subscribe,
     () => {
-      const next = computeTimeLeft(targetRef.current!);
+      const next = computeTimeLeft(targetDate);
       // return the cached reference when values are unchanged to avoid infinite re-renders
       if (!isEqual(cachedRef.current, next)) {
         cachedRef.current = next;

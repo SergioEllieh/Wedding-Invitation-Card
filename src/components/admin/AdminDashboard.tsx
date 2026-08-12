@@ -1,0 +1,285 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Copy, Download, Pencil, Plus, Trash2, Users } from "lucide-react";
+
+import { createClient } from "@/lib/supabase/client";
+
+type RsvpStatus = "yes" | "no" | "pending";
+type Filter = "all" | RsvpStatus;
+
+type GroupMember = {
+	id: string;
+	full_name: string;
+	rsvp_status: RsvpStatus;
+	attending_count: number;
+};
+
+type GuestEntry = {
+	id: string;
+	wedding_id: string;
+	invite_slug: string;
+	guest_name: string | null;
+	family_name: string | null;
+	display_name: string;
+	phone: string | null;
+	max_guests: number;
+	invited_by: "bride" | "groom";
+	preferred_locale: "en" | "ar" | null;
+	rsvp: { status: "yes" | "no"; attending_count: number } | null;
+	group: {
+		id: string;
+		label: string;
+		rsvp_mode: "group" | "individual";
+		members: GroupMember[];
+	} | null;
+};
+
+type Overview = {
+	totalInvited: number;
+	confirmed: number;
+	declined: number;
+	pending: number;
+	expectedAttendees: number;
+};
+
+const emptyOverview: Overview = {
+	totalInvited: 0,
+	confirmed: 0,
+	declined: 0,
+	pending: 0,
+	expectedAttendees: 0,
+};
+
+function statusFor(entry: GuestEntry): RsvpStatus {
+	return entry.rsvp?.status ?? "pending";
+}
+
+function statusLabel(status: RsvpStatus): string {
+	if (status === "yes") return "Coming";
+	if (status === "no") return "Not coming";
+	return "No response";
+}
+
+export function AdminDashboard() {
+	const router = useRouter();
+	const [isSigningOut, setIsSigningOut] = useState(false);
+	const [entries, setEntries] = useState<GuestEntry[]>([]);
+	const [overview, setOverview] = useState<Overview>(emptyOverview);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState("");
+	const [notice, setNotice] = useState("");
+	const [query, setQuery] = useState("");
+	const [filter, setFilter] = useState<Filter>("all");
+	const [isAdding, setIsAdding] = useState(false);
+	const [addKind, setAddKind] = useState<"guest" | "group">("guest");
+	const [editing, setEditing] = useState<GuestEntry | null>(null);
+
+	async function loadDashboard() {
+		try {
+			const response = await fetch("/api/admin/guests", { cache: "no-store" });
+			if (!response.ok) throw new Error("Unable to load the guest list.");
+			const data = (await response.json()) as { entries: GuestEntry[]; overview: Overview };
+			setError("");
+			setEntries(data.entries);
+			setOverview(data.overview);
+		} catch (loadError) {
+			setError(loadError instanceof Error ? loadError.message : "Unable to load the guest list.");
+		} finally {
+			setIsLoading(false);
+		}
+	}
+
+	useEffect(() => {
+		const refreshTimer = window.setTimeout(() => {
+			void loadDashboard();
+		}, 0);
+		const refreshInterval = window.setInterval(() => {
+			void loadDashboard();
+		}, 30_000);
+
+		return () => {
+			window.clearTimeout(refreshTimer);
+			window.clearInterval(refreshInterval);
+		};
+	}, []);
+
+	async function handleSignOut() {
+		setIsSigningOut(true);
+
+		const supabase = createClient();
+		await supabase.auth.signOut();
+
+		router.replace("/admin/login");
+		router.refresh();
+	}
+
+	async function copyInvitationLink(slug: string) {
+		await navigator.clipboard.writeText(`${window.location.origin}/invite/${slug}`);
+		setNotice("Invitation link copied.");
+	}
+
+	async function deleteGuest(entry: GuestEntry) {
+		if (!window.confirm(`Delete ${entry.display_name} and its invitation?`)) return;
+		setError("");
+		const response = await fetch(`/api/admin/guests/${entry.id}`, { method: "DELETE" });
+		if (!response.ok) {
+			setError("Unable to delete this invitation.");
+			return;
+		}
+		setNotice("Invitation deleted.");
+		await loadDashboard();
+	}
+
+	function exportRsvpList() {
+		const rows = [
+			["Name", "Invited by", "RSVP status", "Maximum guests", "Attending guests", "Invitation slug"],
+			...visibleEntries.map((entry) => [
+				entry.display_name,
+				entry.invited_by,
+				statusLabel(statusFor(entry)),
+				String(entry.max_guests),
+				String(entry.rsvp?.attending_count ?? 0),
+				entry.invite_slug,
+			]),
+		];
+		const csv = rows
+			.map((row) => row.map((value) => `"${value.replaceAll('"', '""')}"`).join(","))
+			.join("\n");
+		const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = "wedding-rsvp-list.csv";
+		link.click();
+		URL.revokeObjectURL(url);
+	}
+
+	const normalizedQuery = query.trim().toLowerCase();
+	const visibleEntries = entries.filter((entry) => {
+		const matchesStatus = filter === "all" || statusFor(entry) === filter;
+		const matchesQuery = !normalizedQuery || [entry.display_name, entry.guest_name, entry.family_name]
+			.filter(Boolean)
+			.some((value) => value!.toLowerCase().includes(normalizedQuery));
+		return matchesStatus && matchesQuery;
+	});
+
+	const weddingId = entries[0]?.wedding_id;
+
+	return (
+		<main className="min-h-screen bg-[#f5f0e8] px-4 py-8 text-[#2f2a27] sm:px-6 sm:py-12">
+			<div className="mx-auto max-w-5xl">
+				<header className="flex flex-col gap-5 border-b border-[#d9c9a7] pb-6 sm:flex-row sm:items-end sm:justify-between">
+					<div>
+						<p className="text-sm font-medium uppercase tracking-widest text-[#89733f]">
+							Nemer & Thouraya
+						</p>
+						<h1 className="mt-2 font-display text-3xl text-[#3d342d] sm:text-4xl">
+							Wedding Administration
+						</h1>
+					</div>
+					<button
+						type="button"
+						onClick={handleSignOut}
+						disabled={isSigningOut}
+						className="self-start rounded-xl border border-[#b89d60] bg-[#fffdf9] px-4 py-2.5 text-sm font-semibold text-[#51442a] transition hover:bg-[#f2e8d5] disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
+					>
+						{isSigningOut ? "Signing out..." : "Sign out"}
+					</button>
+				</header>
+
+				<section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+					<OverviewCard label="Total invited" value={overview.totalInvited} />
+					<OverviewCard label="Confirmed" value={overview.confirmed} tone="positive" />
+					<OverviewCard label="Declined" value={overview.declined} tone="negative" />
+					<OverviewCard label="No response" value={overview.pending} tone="pending" />
+					<OverviewCard label="Expected attendees" value={overview.expectedAttendees} tone="accent" />
+				</section>
+
+				<section className="mt-8 border border-[#d9c9a7] bg-[#fffdf9]/90 p-5 shadow-[0_16px_36px_rgba(79,62,35,0.08)] sm:p-7">
+					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+						<div>
+							<h2 className="font-display text-2xl text-[#3d342d]">Guest list</h2>
+							<p className="mt-1 text-sm text-[#62594f]">Live invitation and RSVP tracking.</p>
+						</div>
+						<div className="flex flex-wrap gap-2">
+							<button type="button" onClick={() => { setIsAdding(true); setAddKind("guest"); }} className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-3 py-2 text-sm font-semibold text-[#2e261f] hover:bg-[#c69f2e]"><Plus size={16} /> Add guest</button>
+							<button type="button" onClick={() => { setIsAdding(true); setAddKind("group"); }} className="inline-flex items-center gap-2 rounded-lg border border-[#b89d60] px-3 py-2 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]"><Users size={16} /> Add group</button>
+							<button type="button" onClick={exportRsvpList} className="inline-flex items-center gap-2 rounded-lg border border-[#b89d60] px-3 py-2 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]"><Download size={16} /> Export RSVP</button>
+						</div>
+					</div>
+
+					<div className="mt-6 grid gap-3 md:grid-cols-[1fr_auto]">
+						<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search guests by name" className="rounded-lg border border-[#d7c39f] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#b89d60]" />
+						<select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} className="rounded-lg border border-[#d7c39f] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#b89d60]">
+							<option value="all">All RSVP statuses</option><option value="yes">Coming</option><option value="no">Not coming</option><option value="pending">No response</option>
+						</select>
+					</div>
+
+					{error ? <p className="mt-4 rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}
+					{notice ? <p className="mt-4 rounded-lg bg-[#eef6ed] px-3 py-2 text-sm text-[#35633a]">{notice}</p> : null}
+
+					<div className="mt-5 overflow-x-auto">
+						<table className="w-full min-w-[780px] text-left text-sm">
+							<thead className="border-y border-[#dfd3ba] text-xs uppercase tracking-wide text-[#74675a]"><tr><th className="px-3 py-3 font-semibold">Guest</th><th className="px-3 py-3 font-semibold">Invited by</th><th className="px-3 py-3 font-semibold">RSVP</th><th className="px-3 py-3 font-semibold">Maximum</th><th className="px-3 py-3 font-semibold">Attending</th><th className="px-3 py-3 font-semibold">Invitation</th><th className="px-3 py-3 font-semibold"><span className="sr-only">Actions</span></th></tr></thead>
+							<tbody>
+								{isLoading ? <tr><td colSpan={7} className="px-3 py-8 text-center text-[#74675a]">Loading guests...</td></tr> : null}
+								{!isLoading && visibleEntries.length === 0 ? <tr><td colSpan={7} className="px-3 py-8 text-center text-[#74675a]">No invitations match this view.</td></tr> : null}
+								{visibleEntries.map((entry) => <GuestRow key={entry.id} entry={entry} onCopy={copyInvitationLink} onEdit={setEditing} onDelete={deleteGuest} />)}
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section className="mt-8 border-t border-[#d9c9a7] pt-6">
+					<h2 className="font-display text-2xl text-[#3d342d]">Wedding tools</h2>
+					<div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						{['Import guests from CSV/Excel', 'Upload wedding photos', 'Edit wedding settings', 'Edit ceremony information', 'Edit reception information', 'Edit bride Whish number', 'Edit groom Whish number'].map((label) => <button key={label} type="button" title="This administrative tool is ready to be connected to its secure server workflow." onClick={() => setNotice(`${label} is not configured yet.`)} className="border border-[#d9c9a7] bg-[#fffdf9] px-4 py-3 text-left text-sm font-medium text-[#51442a] hover:bg-[#f2e8d5]">{label}</button>)}
+					</div>
+				</section>
+			</div>
+
+			{isAdding ? <GuestForm kind={addKind} weddingId={weddingId} onClose={() => setIsAdding(false)} onSaved={async () => { setIsAdding(false); setNotice("Invitation saved."); await loadDashboard(); }} onError={setError} /> : null}
+			{editing ? <EditGuestForm entry={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setNotice("Invitation updated."); await loadDashboard(); }} onError={setError} /> : null}
+		</main>
+	);
+}
+
+function OverviewCard({ label, value, tone = "default" }: { label: string; value: number; tone?: "default" | "positive" | "negative" | "pending" | "accent" }) {
+	const colors = { default: "border-[#d9c9a7]", positive: "border-[#9fbd95]", negative: "border-[#dcaaa0]", pending: "border-[#d5c582]", accent: "border-[#b89d60]" };
+	return <div className={`border bg-[#fffdf9] p-4 ${colors[tone]}`}><p className="text-xs font-medium uppercase tracking-wide text-[#74675a]">{label}</p><p className="mt-2 font-display text-3xl text-[#3d342d]">{value}</p></div>;
+}
+
+function GuestRow({ entry, onCopy, onEdit, onDelete }: { entry: GuestEntry; onCopy: (slug: string) => void; onEdit: (entry: GuestEntry) => void; onDelete: (entry: GuestEntry) => void }) {
+	const status = statusFor(entry);
+	const statusColors = { yes: "bg-[#e3f1df] text-[#35633a]", no: "bg-[#f9e4df] text-[#874336]", pending: "bg-[#f6efda] text-[#715f24]" };
+	return <tr className="border-b border-[#eee6d7]"><td className="px-3 py-4 font-medium text-[#3d342d]"><div>{entry.display_name}</div>{entry.group ? <div className="mt-1 text-xs font-normal text-[#74675a]">Group: {entry.group.members.map((member) => member.full_name).join(", ")}</div> : null}</td><td className="px-3 py-4 capitalize">{entry.invited_by}</td><td className="px-3 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusColors[status]}`}>{statusLabel(status)}</span></td><td className="px-3 py-4">{entry.max_guests}</td><td className="px-3 py-4">{entry.rsvp?.attending_count ?? 0}</td><td className="px-3 py-4"><span className="block max-w-36 truncate font-mono text-xs">/invite/{entry.invite_slug}</span></td><td className="px-3 py-4"><div className="flex justify-end gap-1"><IconButton label="Copy invitation link" onClick={() => onCopy(entry.invite_slug)}><Copy size={16} /></IconButton><IconButton label="Edit guest" onClick={() => onEdit(entry)}><Pencil size={16} /></IconButton><IconButton label="Delete guest" onClick={() => onDelete(entry)} destructive><Trash2 size={16} /></IconButton></div></td></tr>;
+}
+
+function IconButton({ label, onClick, children, destructive = false }: { label: string; onClick: () => void; children: React.ReactNode; destructive?: boolean }) {
+	return <button type="button" aria-label={label} title={label} onClick={onClick} className={`grid h-8 w-8 place-items-center rounded-md border ${destructive ? "border-[#dcaaa0] text-[#874336] hover:bg-[#f9e4df]" : "border-[#d7c39f] text-[#51442a] hover:bg-[#f2e8d5]"}`}>{children}</button>;
+}
+
+function GuestForm({ kind, weddingId, onClose, onSaved, onError }: { kind: "guest" | "group"; weddingId?: string; onClose: () => void; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+	const [saving, setSaving] = useState(false);
+	async function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		if (!weddingId) { onError("A wedding must exist before invitations can be created."); return; }
+		const form = new FormData(event.currentTarget);
+		const members = String(form.get("members") ?? "").split("\n").map((member) => member.trim()).filter(Boolean);
+		const payload = { wedding_id: weddingId, display_name: String(form.get("display_name")), label: String(form.get("display_name")), guest_name: nullable(form.get("guest_name")), family_name: nullable(form.get("family_name")), phone: nullable(form.get("phone")), max_guests: Number(form.get("max_guests")), invited_by: form.get("invited_by"), preferred_locale: nullable(form.get("preferred_locale")), invite_slug: nullable(form.get("invite_slug")), members, rsvp_mode: "group" };
+		setSaving(true); onError("");
+		try { const response = await fetch(kind === "group" ? "/api/admin/groups" : "/api/admin/guests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); if (!response.ok) throw new Error("Unable to save invitation."); await onSaved(); } catch (submitError) { onError(submitError instanceof Error ? submitError.message : "Unable to save invitation."); } finally { setSaving(false); }
+	}
+	return <Modal title={kind === "group" ? "Create group invitation" : "Add guest"} onClose={onClose}><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2"><Field name="display_name" label={kind === "group" ? "Family or group name" : "Display name"} required /><Field name="guest_name" label="Guest name" /><Field name="family_name" label="Family name" /><Field name="phone" label="Phone" type="tel" /><Field name="max_guests" label="Maximum guests" type="number" defaultValue="1" required /><label className="text-sm font-medium text-[#51442a]">Invited by<select name="invited_by" defaultValue="bride" className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="bride">Bride</option><option value="groom">Groom</option></select></label><label className="text-sm font-medium text-[#51442a]">Preferred language<select name="preferred_locale" defaultValue="en" className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="en">English</option><option value="ar">Arabic</option></select></label><Field name="invite_slug" label="Invitation slug (optional)" />{kind === "group" ? <label className="sm:col-span-2 text-sm font-medium text-[#51442a]">Group members, one per line<textarea name="members" required rows={5} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}<div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={onClose} className="px-4 py-2 text-sm">Cancel</button><button disabled={saving} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold">{saving ? "Saving..." : "Save invitation"}</button></div></form></Modal>;
+}
+
+function EditGuestForm({ entry, onClose, onSaved, onError }: { entry: GuestEntry; onClose: () => void; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+	const [saving, setSaving] = useState(false);
+	async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); setSaving(true); onError(""); try { const guestPayload = { display_name: String(form.get("display_name")), guest_name: nullable(form.get("guest_name")), family_name: nullable(form.get("family_name")), phone: nullable(form.get("phone")), max_guests: Number(form.get("max_guests")), invited_by: form.get("invited_by"), preferred_locale: form.get("preferred_locale"), invite_slug: String(form.get("invite_slug")) }; const guestResponse = await fetch(`/api/admin/guests/${entry.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(guestPayload) }); if (!guestResponse.ok) throw new Error("Unable to update invitation."); if (entry.group) { const members = String(form.get("members") ?? "").split("\n").map((member) => member.trim()).filter(Boolean); const groupResponse = await fetch(`/api/admin/groups/${entry.group.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: String(form.get("display_name")), members }) }); if (!groupResponse.ok) throw new Error("Invitation updated, but group members could not be saved."); } await onSaved(); } catch (submitError) { onError(submitError instanceof Error ? submitError.message : "Unable to update invitation."); } finally { setSaving(false); } }
+	return <Modal title={`Edit ${entry.display_name}`} onClose={onClose}><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2"><Field name="display_name" label="Display name" defaultValue={entry.display_name} required /><Field name="guest_name" label="Guest name" defaultValue={entry.guest_name ?? ""} /><Field name="family_name" label="Family name" defaultValue={entry.family_name ?? ""} /><Field name="phone" label="Phone" defaultValue={entry.phone ?? ""} /><Field name="max_guests" label="Maximum guests" type="number" defaultValue={String(entry.max_guests)} required /><label className="text-sm font-medium text-[#51442a]">Invited by<select name="invited_by" defaultValue={entry.invited_by} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="bride">Bride</option><option value="groom">Groom</option></select></label><label className="text-sm font-medium text-[#51442a]">Preferred language<select name="preferred_locale" defaultValue={entry.preferred_locale ?? "en"} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="en">English</option><option value="ar">Arabic</option></select></label><Field name="invite_slug" label="Invitation slug" defaultValue={entry.invite_slug} required />{entry.group ? <label className="sm:col-span-2 text-sm font-medium text-[#51442a]">Group members, one per line<textarea name="members" required rows={5} defaultValue={entry.group.members.map((member) => member.full_name).join("\n")} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}<div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={onClose} className="px-4 py-2 text-sm">Cancel</button><button disabled={saving} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold">{saving ? "Saving..." : "Save changes"}</button></div></form></Modal>;
+}
+
+function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) { return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center bg-[#2f2a27]/50 p-4"><div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto border border-[#d9c9a7] bg-[#fffdf9] p-6 shadow-2xl"><div className="mb-6 flex items-center justify-between"><h2 className="font-display text-2xl text-[#3d342d]">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="text-xl text-[#74675a]">&times;</button></div>{children}</div></div>; }
+function Field({ name, label, type = "text", defaultValue, required = false }: { name: string; label: string; type?: string; defaultValue?: string; required?: boolean }) { return <label className="text-sm font-medium text-[#51442a]">{label}<input name={name} type={type} defaultValue={defaultValue} required={required} min={type === "number" ? 1 : undefined} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label>; }
+function nullable(value: FormDataEntryValue | null): string | null { const text = String(value ?? "").trim(); return text || null; }

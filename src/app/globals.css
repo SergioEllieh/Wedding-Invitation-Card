@@ -6,6 +6,7 @@
   --font-display: "Fraunces", serif;
   --font-script: "Cormorant Garamond", serif;
   --font-body: "Manrope", sans-serif;
+  --hero-divider-shape: polygon(0% 70%, 8% 60%, 16% 67%, 25% 58%, 34% 65%, 43% 56%, 52% 63%, 61% 55%, 70% 62%, 79% 57%, 88% 64%, 94% 58%, 100% 66%, 100% 100%, 0% 100%);
 }
 
 html {
@@ -71,7 +72,27 @@ body {
   top: -46px;
   height: 62px;
   background: #fdfbf7;
-  clip-path: polygon(0% 70%, 8% 60%, 16% 67%, 25% 58%, 34% 65%, 43% 56%, 52% 63%, 61% 55%, 70% 62%, 79% 57%, 88% 64%, 94% 58%, 100% 66%, 100% 100%, 0% 100%);
+  clip-path: var(--hero-divider-shape);
+}
+
+.decorative-image-separator {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(20rem, 80vw, 28rem);
+  overflow: hidden;
+}
+
+.decorative-image-separator-clip {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.decorative-image-separator-photo {
+  position: absolute;
+  inset: 0;
+  will-change: clip-path, opacity, transform;
 }
 
 @media (max-width: 767px) {

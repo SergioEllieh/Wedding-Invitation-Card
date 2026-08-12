@@ -1,204 +1,285 @@
 -- ============================================================================
--- Wedding invitation platform — Supabase / PostgreSQL schema
--- Run in the Supabase SQL editor, or via `supabase db push`.
+-- Wedding invitation schema
+-- Initial database design for weddings, guests, rsvps, and wedding_photos.
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
 
--- ----------------------------------------------------------------------------
--- Migration: guests.slug -> guests.invite_slug (idempotent, safe to re-run).
--- Predates the personalized-slug feature; existing installs had `slug`.
--- ----------------------------------------------------------------------------
-do $$
-begin
-  if exists (
-    select 1 from information_schema.columns
-    where table_name = 'guests' and column_name = 'slug'
-  ) and not exists (
-    select 1 from information_schema.columns
-    where table_name = 'guests' and column_name = 'invite_slug'
-  ) then
-    alter table guests rename column slug to invite_slug;
-  end if;
-end $$;
-
-drop index if exists guests_slug_idx;
-
--- ----------------------------------------------------------------------------
--- couple_settings: singleton-ish table holding global wedding info.
--- Holds BOTH Whish numbers; the app picks the right one per guest at render
--- time via guests.invited_by. Numbers are just display strings — no payment
--- credentials are ever stored here.
--- ----------------------------------------------------------------------------
-create table if not exists couple_settings (
+create table if not exists weddings (
   id uuid primary key default gen_random_uuid(),
-  bride_name text not null,
   groom_name text not null,
-  wedding_date timestamptz not null,
-  couple_photo_path text,
-  bride_whish_phone text,
-  groom_whish_phone text,
-  closing_message text,
-  created_at timestamptz not null default now()
+  bride_name text not null,
+  wedding_date date not null,
+  invitation_message text,
+  ceremony_name text,
+  ceremony_date date,
+  ceremony_time time,
+  ceremony_address text,
+  ceremony_map_url text,
+  reception_name text,
+  reception_date date,
+  reception_time time,
+  reception_address text,
+  reception_map_url text,
+  rsvp_deadline timestamptz,
+  whish_phone_number text,
+  theme text,
+  background_music_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint weddings_names_not_blank
+    check (btrim(groom_name) <> '' and btrim(bride_name) <> '')
 );
 
--- ----------------------------------------------------------------------------
--- guests: one row per invited guest/family. `invite_slug` is the public,
--- human-readable, URL-friendly slug (e.g. "nemer-ellieh") used in the
--- invitation URL (/invite/<invite_slug>) — chosen deliberately over a random
--- token so links are memorable and identify the guest/family by name.
--- `guest_name`/`family_name` are optional structured parts kept for search
--- and admin purposes; `display_name` is the single rendered greeting name
--- (e.g. "Nemer Ellieh & Family") and is what the UI actually shows.
--- `invited_by` drives the bride/groom split logic (Whish number, styling, etc).
--- ----------------------------------------------------------------------------
+create index if not exists weddings_wedding_date_idx on weddings (wedding_date);
+
 create table if not exists guests (
   id uuid primary key default gen_random_uuid(),
-  wedding_id uuid not null references couple_settings (id) on delete cascade,
+  wedding_id uuid not null references weddings (id) on delete cascade,
   invite_slug text not null,
   guest_name text,
   family_name text,
   display_name text not null,
-  invitation_message text,
+  phone text,
+  email text,
   max_guests integer not null default 1 check (max_guests > 0),
-  invited_by text not null check (invited_by in ('bride', 'groom')),
-  preferred_locale text check (preferred_locale in ('en', 'ar')),
-  created_at timestamptz not null default now()
+  preferred_language text not null default 'en' check (preferred_language in ('en', 'ar')),
+  rsvp_status text not null default 'pending' check (rsvp_status in ('pending', 'yes', 'no')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint guests_invite_slug_not_blank check (btrim(invite_slug) <> ''),
+  constraint guests_display_name_not_blank check (btrim(display_name) <> ''),
+  constraint guests_wedding_invite_slug_unique unique (wedding_id, invite_slug)
 );
 
-alter table guests add column if not exists wedding_id uuid references couple_settings (id) on delete cascade;
-alter table guests add column if not exists guest_name text;
-alter table guests add column if not exists family_name text;
-
-update guests
-set wedding_id = (
-  select id
-  from couple_settings
-  order by created_at asc
-  limit 1
-)
-where wedding_id is null
-  and exists (select 1 from couple_settings);
-
-do $$
-begin
-  if exists (
-    select 1
-    from information_schema.columns
-    where table_name = 'guests'
-      and column_name = 'wedding_id'
-      and is_nullable = 'YES'
-  ) and not exists (
-    select 1 from guests where wedding_id is null
-  ) then
-    alter table guests alter column wedding_id set not null;
-  end if;
-end $$;
-
-alter table guests drop constraint if exists guests_invite_slug_key;
-
-drop index if exists guests_invite_slug_idx;
+create index if not exists guests_wedding_id_idx on guests (wedding_id);
 create index if not exists guests_invite_slug_idx on guests (invite_slug);
 
-create unique index if not exists guests_wedding_invite_slug_uidx
-  on guests (wedding_id, invite_slug);
-
--- ----------------------------------------------------------------------------
--- rsvps: one row per guest (1:1). Upserted on submit so the guest can edit
--- their response later. `attending_count` is enforced <= guests.max_guests
--- at the application layer (see /src/app/api/rsvp/route.ts) and mirrored
--- here with a trigger as a defense-in-depth check.
--- ----------------------------------------------------------------------------
-create table if not exists rsvps (
+-- A group is one invitation (and therefore one invitation link) associated
+-- with a primary guest record. Individual members remain visible to admins
+-- without exposing group data through the public invitation API.
+create table if not exists invitation_groups (
   id uuid primary key default gen_random_uuid(),
-  guest_id uuid not null references guests (id) on delete cascade unique,
-  status text not null default 'pending' check (status in ('pending', 'yes', 'no')),
-  attending_count integer not null default 0 check (attending_count >= 0),
-  guest_names text[],
-  message text,
-  responded_at timestamptz,
+  wedding_id uuid not null references weddings (id) on delete cascade,
+  guest_id uuid not null unique references guests (id) on delete cascade,
+  label text not null check (btrim(label) <> ''),
+  rsvp_mode text not null default 'group' check (rsvp_mode in ('group', 'individual')),
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
-create or replace function enforce_attending_count_within_max()
+create index if not exists invitation_groups_wedding_id_idx on invitation_groups (wedding_id);
+
+create table if not exists invitation_group_members (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references invitation_groups (id) on delete cascade,
+  full_name text not null check (btrim(full_name) <> ''),
+  rsvp_status text not null default 'pending' check (rsvp_status in ('pending', 'yes', 'no')),
+  attending_count integer not null default 0 check (attending_count >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists invitation_group_members_group_id_idx
+  on invitation_group_members (group_id);
+
+create table if not exists rsvps (
+  id uuid primary key default gen_random_uuid(),
+  guest_id uuid not null references guests (id) on delete cascade,
+  wedding_id uuid not null references weddings (id) on delete cascade,
+  status text not null check (status in ('yes', 'no')),
+  attending_count integer not null default 0 check (attending_count >= 0),
+  guest_names text[] not null default '{}',
+  message text,
+  submitted_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint rsvps_one_response_per_guest unique (guest_id),
+  constraint rsvps_guest_belongs_to_wedding check (
+    exists (
+      select 1
+      from guests g
+      where g.id = guest_id and g.wedding_id = wedding_id
+    )
+  )
+);
+
+create index if not exists rsvps_guest_id_idx on rsvps (guest_id);
+create index if not exists rsvps_wedding_id_idx on rsvps (wedding_id);
+
+create or replace function set_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create or replace function validate_rsvp_business_rules()
 returns trigger as $$
 declare
   guest_max integer;
 begin
-  select max_guests into guest_max from guests where id = new.guest_id;
-
-  if new.status = 'no' then
-    new.attending_count := 0;
-  elsif new.attending_count > guest_max then
-    raise exception 'attending_count (%) exceeds max_guests (%) for guest %', new.attending_count, guest_max, new.guest_id;
+  if new.guest_id is null then
+    raise exception 'guest_id is required';
   end if;
 
-  new.updated_at := now();
-  if new.status in ('yes', 'no') and new.responded_at is null then
-    new.responded_at := now();
+  if new.wedding_id is null then
+    select wedding_id into new.wedding_id
+    from guests
+    where id = new.guest_id;
   end if;
+
+  if new.wedding_id is null then
+    raise exception 'guest must belong to a wedding';
+  end if;
+
+  if not exists (
+    select 1
+    from guests g
+    where g.id = new.guest_id and g.wedding_id = new.wedding_id
+  ) then
+    raise exception 'guest does not belong to the wedding for this RSVP';
+  end if;
+
+  select max_guests into guest_max
+  from guests
+  where id = new.guest_id;
+
+  if new.status = 'no' and new.attending_count <> 0 then
+    raise exception 'When RSVP status is no, attending_count must equal 0';
+  end if;
+
+  if new.status = 'yes' then
+    if new.attending_count < 1 then
+      raise exception 'When RSVP status is yes, attending_count must be at least 1';
+    end if;
+
+    if guest_max is null then
+      raise exception 'Guest max_guests is missing';
+    end if;
+
+    if new.attending_count > guest_max then
+      raise exception 'attending_count exceeds max_guests for this guest';
+    end if;
+  end if;
+
+  if new.submitted_at is null then
+    new.submitted_at = now();
+  end if;
+
+  new.updated_at = now();
 
   return new;
 end;
 $$ language plpgsql;
 
-drop trigger if exists trg_enforce_attending_count on rsvps;
-create trigger trg_enforce_attending_count
+drop trigger if exists trg_set_updated_at_weddings on weddings;
+create trigger trg_set_updated_at_weddings
+  before update on weddings
+  for each row execute function set_updated_at();
+
+drop trigger if exists trg_set_updated_at_guests on guests;
+create trigger trg_set_updated_at_guests
+  before update on guests
+  for each row execute function set_updated_at();
+
+drop trigger if exists trg_set_updated_at_invitation_groups on invitation_groups;
+create trigger trg_set_updated_at_invitation_groups
+  before update on invitation_groups
+  for each row execute function set_updated_at();
+
+drop trigger if exists trg_set_updated_at_invitation_group_members on invitation_group_members;
+create trigger trg_set_updated_at_invitation_group_members
+  before update on invitation_group_members
+  for each row execute function set_updated_at();
+
+drop trigger if exists trg_validate_rsvp_business_rules on rsvps;
+create trigger trg_validate_rsvp_business_rules
   before insert or update on rsvps
-  for each row execute function enforce_attending_count_within_max();
+  for each row execute function validate_rsvp_business_rules();
 
--- ----------------------------------------------------------------------------
--- wedding_events: ceremony + reception (extensible to more, e.g. after-party).
--- ----------------------------------------------------------------------------
-create table if not exists wedding_events (
+create table if not exists wedding_photos (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('ceremony', 'reception')),
-  name text not null,
-  starts_at timestamptz not null,
-  venue_name text not null,
-  address text not null,
-  maps_url text not null
-);
-
--- ----------------------------------------------------------------------------
--- gallery_images: metadata only — actual files live in Supabase Storage
--- bucket `gallery` (see README for bucket + policy setup).
--- ----------------------------------------------------------------------------
-create table if not exists gallery_images (
-  id uuid primary key default gen_random_uuid(),
+  wedding_id uuid not null references weddings (id) on delete cascade,
   storage_path text not null,
   alt_text text,
-  sort_order integer not null default 0
+  display_order integer not null default 0 check (display_order >= 0),
+  created_at timestamptz not null default now(),
+
+  constraint wedding_photos_storage_path_not_blank check (btrim(storage_path) <> ''),
+  constraint wedding_photos_unique_path_per_wedding unique (wedding_id, storage_path)
 );
 
--- ============================================================================
--- Row Level Security
--- Guests are looked up by an unguessable slug via the server (service role
--- or a narrowly-scoped RPC), never queried directly with the anon key using
--- arbitrary filters. Public read is limited to what the invitation page
--- needs; writes to `rsvps` go through the API route, which uses the service
--- role key server-side so it can validate against `guests.max_guests`.
--- ============================================================================
+create index if not exists wedding_photos_wedding_id_idx on wedding_photos (wedding_id);
+create index if not exists wedding_photos_wedding_order_idx on wedding_photos (wedding_id, display_order);
 
-alter table couple_settings enable row level security;
-alter table guests enable row level security;
-alter table rsvps enable row level security;
-alter table wedding_events enable row level security;
-alter table gallery_images enable row level security;
+-- ---------------------------------------------------------------------------
+-- RLS guidance for private admin data
+-- ---------------------------------------------------------------------------
+-- These tables are private and must not be publicly readable. In Supabase, grant
+-- access by assigning a custom JWT claim such as `app_role = 'admin'` to the
+-- approved administrator account(s), then enforce the policy below.
+--
+-- Example pattern:
+--   - Supabase Auth user gets `raw_app_meta_data: { app_role: 'admin' }`
+--   - OR a custom JWT claim is added by a secure server-side auth layer.
+-- ---------------------------------------------------------------------------
+create or replace function public.is_admin_user()
+returns boolean
+language sql
+stable
+as $$
+  select coalesce((auth.jwt() ->> 'app_role') = 'admin', false);
+$$;
 
-drop policy if exists "couple_settings readable by anyone" on couple_settings;
-create policy "couple_settings readable by anyone" on couple_settings
-  for select using (true);
+alter table if exists weddings enable row level security;
+alter table if exists guests enable row level security;
+alter table if exists rsvps enable row level security;
+alter table if exists wedding_photos enable row level security;
+alter table if exists invitation_groups enable row level security;
+alter table if exists invitation_group_members enable row level security;
 
-drop policy if exists "wedding_events readable by anyone" on wedding_events;
-create policy "wedding_events readable by anyone" on wedding_events
-  for select using (true);
+drop policy if exists "weddings_admin_all" on weddings;
+create policy "weddings_admin_all"
+on public.weddings
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());
 
-drop policy if exists "gallery_images readable by anyone" on gallery_images;
-create policy "gallery_images readable by anyone" on gallery_images
-  for select using (true);
+drop policy if exists "guests_admin_all" on guests;
+create policy "guests_admin_all"
+on public.guests
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());
 
--- guests + rsvps: no public policies. All access goes through server-side
--- routes using the SUPABASE_SERVICE_ROLE_KEY (see src/lib/supabase/server.ts),
--- so the anon key can never enumerate or filter guests/rsvps directly —
--- invite_slug lookups and max_guests validation only ever happen server-side.
+drop policy if exists "rsvps_admin_all" on rsvps;
+create policy "rsvps_admin_all"
+on public.rsvps
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());
+
+drop policy if exists "wedding_photos_admin_all" on wedding_photos;
+create policy "wedding_photos_admin_all"
+on public.wedding_photos
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());
+
+drop policy if exists "invitation_groups_admin_all" on invitation_groups;
+create policy "invitation_groups_admin_all"
+on public.invitation_groups
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());
+
+drop policy if exists "invitation_group_members_admin_all" on invitation_group_members;
+create policy "invitation_group_members_admin_all"
+on public.invitation_group_members
+for all
+using (public.is_admin_user())
+with check (public.is_admin_user());

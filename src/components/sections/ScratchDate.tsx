@@ -346,21 +346,18 @@ export default function ScratchDate() {
 
       const next: [boolean, boolean, boolean] = [...prev];
       next[index as 0 | 1 | 2] = true;
+
+      if (next.every(Boolean)) {
+        setHasCelebrated(true);
+        if (!reducedMotion) {
+          setShowBurst(true);
+          window.setTimeout(() => setShowBurst(false), 2200);
+        }
+      }
+
       return next;
     });
-  }, []);
-
-  useEffect(() => {
-    if (!allRevealed || hasCelebrated) return;
-
-    setHasCelebrated(true);
-    if (reducedMotion) return;
-
-    setShowBurst(true);
-    const timeout = window.setTimeout(() => setShowBurst(false), 2200);
-
-    return () => window.clearTimeout(timeout);
-  }, [allRevealed, hasCelebrated, reducedMotion]);
+  }, [reducedMotion]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -378,10 +375,7 @@ export default function ScratchDate() {
   }, [allRevealed]);
 
   useEffect(() => {
-    if (!isScrollLocked || allRevealed) {
-      setIsScrollLocked(false);
-      return;
-    }
+    if (!isScrollLocked || allRevealed) return;
 
     const originalOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";

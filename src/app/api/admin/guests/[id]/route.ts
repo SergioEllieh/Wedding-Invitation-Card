@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminApiKey } from "@/lib/adminApi";
 import { generateUniqueInviteSlug } from "@/lib/inviteSlug";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient, requireAdmin } from "@/lib/supabase/server";
 
 const updateGuestSchema = z
   .object({
@@ -10,6 +9,7 @@ const updateGuestSchema = z
     display_name: z.string().min(1).max(200).optional(),
     guest_name: z.string().max(120).nullable().optional(),
     family_name: z.string().max(120).nullable().optional(),
+    phone: z.string().max(50).nullable().optional(),
     invitation_message: z.string().max(1000).nullable().optional(),
     max_guests: z.number().int().min(1).max(50).optional(),
     invited_by: z.enum(["bride", "groom"]).optional(),
@@ -35,8 +35,10 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const unauthorized = requireAdminApiKey(request);
-  if (unauthorized) return unauthorized;
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   const { id } = await params;
   if (!id) {
@@ -93,4 +95,28 @@ export async function PATCH(
   }
 
   return NextResponse.json({ guest: updated });
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const admin = await requireAdmin();
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  if (!id) {
+    return NextResponse.json({ error: "Guest id is required" }, { status: 400 });
+  }
+
+  const supabase = createServiceClient();
+  const { error } = await supabase.from("guests").delete().eq("id", id);
+  if (error) {
+    console.error("Failed to delete guest", error);
+    return NextResponse.json({ error: "Failed to delete guest" }, { status: 500 });
+  }
+
+  return new NextResponse(null, { status: 204 });
 }

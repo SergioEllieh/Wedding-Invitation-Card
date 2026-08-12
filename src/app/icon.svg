@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title>N T</title>
+  <rect width="64" height="64" rx="10" ry="10" fill="#FFFFFF" />
+  <text
+    x="20"
+    y="34"
+    fill="#C9A84C"
+    font-family="Cormorant Garamond, serif"
+    font-size="28"
+    font-style="italic"
+    font-weight="400"
+    text-anchor="middle"
+    dominant-baseline="middle"
+  >N</text>
+  <text
+    x="44"
+    y="34"
+    fill="#C9A84C"
+    font-family="Cormorant Garamond, serif"
+    font-size="28"
+    font-style="italic"
+    font-weight="400"
+    text-anchor="middle"
+    dominant-baseline="middle"
+  >T</text>
+</svg>
