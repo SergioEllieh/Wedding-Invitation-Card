@@ -1,14 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 
 const HELLO_DATE_PLACEHOLDER = "Date coming later";
 
 const milestones = [
-  { title: "Hello", date: HELLO_DATE_PLACEHOLDER, x: 151, y: 108, side: "left", offset: "" },
-  { title: "First Date", date: "31 May 2024", x: 196, y: 238, side: "right", offset: "pl-6" },
-  { title: "Proposal", date: "14 June 2025", x: 120, y: 392, side: "left", offset: "pr-6" },
-  { title: "Engagement", date: "5 July 2025", x: 172, y: 548, side: "right", offset: "" },
+  { title: "Hello", date: "31 May 2024", image: "/images/story/hello.png", x: 151, y: 108, side: "left", offset: "", position: "left-0" },
+  { title: "First Date", date: "8 June 2024", image: "/images/story/firstdate.png", x: 196, y: 238, side: "right", offset: "pl-6", position: "right-[-0.25rem]" },
+  { title: "Proposal", date: "14 June 2025", image: "/images/story/proposal.jpg", x: 120, y: 392, side: "left", offset: "pr-6", position: "left-[-0.75rem]" },
+  { title: "Engagement", date: "5 July 2025", image: "/images/story/engagement1.png", x: 172, y: 548, side: "right", offset: "", position: "right-0" },
 ] as const;
 
 const path =
@@ -35,7 +36,7 @@ export default function OurStory() {
         <div className="divider-vine my-6" />
       </motion.div>
 
-      <div className="relative mx-auto mt-12 h-[37rem] w-full max-w-md" aria-label="Our story timeline">
+      <div className="relative mx-auto mt-12 h-[45rem] w-full max-w-md" aria-label="Our story timeline">
         <svg
           className="absolute inset-0 h-full w-full overflow-visible text-brass"
           viewBox="0 0 320 590"
@@ -88,14 +89,17 @@ export default function OurStory() {
         {milestones.map((milestone, index) => (
           <motion.div
             key={milestone.title}
-            className={`absolute w-[calc(50%-1.25rem)] ${milestone.side === "left" ? "left-0 text-right" : "right-0 text-left"} ${milestone.offset}`}
+            className={`absolute w-[calc(50%-1.25rem)] ${milestone.side === "left" ? "text-right" : "text-left"} ${milestone.position} ${milestone.offset}`}
             style={{ top: `${(milestone.y / 590) * 100}%`, transform: "translateY(-50%)" }}
             initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
             whileInView={visible}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.6, delay: 0.55 + index * 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
-            <h3 className="font-display text-xl text-ink-700 sm:text-2xl">{milestone.title}</h3>
+            <div className={`absolute bottom-full h-24 w-24 sm:h-28 sm:w-28 ${milestone.title === "Hello" ? "h-16 w-28 sm:h-20 sm:w-32 right-0" : milestone.title === "Proposal" ? "mb-2 right-0 overflow-hidden" : "mb-2 left-4"}`}>
+              <Image src={milestone.image} alt={`${milestone.title} memory`} fill sizes="(max-width: 640px) 96px, 112px" className={`object-contain mix-blend-multiply ${milestone.title === "Proposal" ? "scale-110" : ""}`} />
+            </div>
+            {milestone.title !== "Hello" && <h3 className="font-display text-xl text-ink-700 sm:text-2xl">{milestone.title}</h3>}
             <p className="mt-1 font-script text-lg italic text-brass-dark sm:text-xl">{milestone.date}</p>
           </motion.div>
         ))}
