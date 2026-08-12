@@ -40,7 +40,7 @@ if (existing.length === 0) {
       {
         kind: "reception",
         name: "The Reception",
-        starts_at: "2027-07-17T16:00:00Z", // 7:00 PM Beirut (UTC+3)
+        starts_at: "2027-07-17T17:00:00Z", // 8:00 PM Beirut (UTC+3)
         venue_name: "Château de Mer",
         address: "Damour",
         maps_url: "https://maps.app.goo.gl/rsdvdkDLZaykHzVt7",

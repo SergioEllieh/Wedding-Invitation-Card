@@ -1,6 +1,7 @@
 "use client";
 
 import SectionReveal from "@/components/ui/SectionReveal";
+import { Smartphone } from "lucide-react";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { CoupleSettings, Guest } from "@/lib/types";
 
@@ -28,13 +29,15 @@ export default function GiftSection({
   return (
     <section className="px-6 py-24 text-center text-ink-700">
       <SectionReveal className="mx-auto max-w-lg">
-        <p className="eyebrow text-brass-light">{t("gift.eyebrow")}</p>
-        <h2 className="section-heading mt-3 !text-ink-900">{t("gift.heading")}</h2>
+        <h2 className="section-heading mt-3 !text-ink-900">Wedding Gift</h2>
         <div className="divider-vine my-6" />
         <p className="font-body text-base opacity-85">{t("gift.body")}</p>
 
         <div className="mt-8 flex justify-center">
-          <div className="w-full max-w-sm rounded-2xl border-2 border-brass p-8 text-center">
+          <div className="relative mt-6 w-full max-w-sm rounded-2xl border-2 border-brass px-8 pb-8 pt-12 text-center">
+            <span className="absolute -top-6 left-1/2 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full border-2 border-brass bg-paper text-brass-dark">
+              <Smartphone size={23} strokeWidth={1.4} aria-hidden />
+            </span>
             <p className="font-display text-2xl text-brass-light">{t("gift.whishLabel")}</p>
             <p className="mt-3 font-body text-lg opacity-80">{t("gift.whishNumberLabel")}</p>
             <a
