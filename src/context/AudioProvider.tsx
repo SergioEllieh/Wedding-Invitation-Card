@@ -26,7 +26,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
   const getAudio = useCallback(() => {
     if (!audioRef.current && typeof window !== "undefined") {
-      const el = new Audio("/audio/wedding-theme.mp3");
+      const el = new Audio("/audio/wedding-music.mp3");
       el.loop = true;
       el.volume = 0.5;
       audioRef.current = el;
@@ -58,7 +58,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       audio.pause();
       setIsPlaying(false);
     } else {
-      audio.play().then(() => setIsPlaying(true));
+      audio.play().then(() => setIsPlaying(true)).catch(() => undefined);
     }
   }, [getAudio, isPlaying]);
 
