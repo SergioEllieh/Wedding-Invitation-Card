@@ -23,7 +23,7 @@ export default async function InvitePage({
   if (!data) notFound();
 
   return (
-    <InvitationChrome locale={defaultLocale}>
+    <InvitationChrome locale={defaultLocale} musicPath={data.couple.music_path}>
       <InvitationClient {...data} />
     </InvitationChrome>
   );

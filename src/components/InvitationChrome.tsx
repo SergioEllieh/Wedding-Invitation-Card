@@ -14,9 +14,11 @@ import MusicToggle from "@/components/ui/MusicToggle";
 export function InvitationChrome({
   locale,
   children,
+  musicPath,
 }: {
   locale: AppLocale;
   children: ReactNode;
+  musicPath: string | null;
 }) {
   const messages = getMessages(locale);
 
@@ -24,7 +26,7 @@ export function InvitationChrome({
     <>
       <SetHtmlLangDir locale={locale} />
       <I18nProvider locale={locale} messages={messages}>
-        <AudioProvider>
+        <AudioProvider key={musicPath ?? "no-music"} musicPath={musicPath}>
           <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-end p-4 md:p-6 pointer-events-none">
             <div className="pointer-events-auto">
               <MusicToggle />

@@ -56,6 +56,8 @@ export interface CoupleSettings {
   bride_name: string;
   groom_name: string;
   wedding_date: string; // ISO timestamp, used for the countdown
+  music_path: string | null;
+  music_filename: string | null;
   couple_photo_path: string | null;
   bride_whish_phone: string | null;
   groom_whish_phone: string | null;

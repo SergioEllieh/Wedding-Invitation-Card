@@ -1,10 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Download, MessageCircle, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Copy, Download, MessageCircle, Music2, Pencil, Plus, Trash2, Users } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import { storagePublicUrl } from "@/lib/supabase/storage";
 
 type RsvpStatus = "yes" | "no" | "pending";
 type Filter = "all" | RsvpStatus;
@@ -51,6 +52,12 @@ type RsvpMessage = {
 	message: string;
 };
 
+type MusicInfo = {
+	path: string;
+	filename: string;
+	isLegacy: boolean;
+};
+
 const emptyOverview: Overview = {
 	totalInvited: 0,
 	confirmed: 0,
@@ -89,6 +96,7 @@ export function AdminDashboard() {
 	const [isAdding, setIsAdding] = useState(false);
 	const [addKind, setAddKind] = useState<"guest" | "group">("guest");
 	const [editing, setEditing] = useState<GuestEntry | null>(null);
+	const [isEditingMusic, setIsEditingMusic] = useState(false);
 
 	async function loadDashboard() {
 		try {
@@ -211,6 +219,13 @@ export function AdminDashboard() {
 					>
 						{isSigningOut ? "Signing out..." : "Sign out"}
 					</button>
+					<button
+						type="button"
+						onClick={() => setIsEditingMusic(true)}
+						className="inline-flex items-center gap-2 self-start rounded-xl border border-[#b89d60] bg-[#fffdf9] px-4 py-2.5 text-sm font-semibold text-[#51442a] transition hover:bg-[#f2e8d5] sm:self-auto"
+					>
+						<Music2 size={16} /> Edit Music
+					</button>
 				</header>
 
 				<section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -279,6 +294,7 @@ export function AdminDashboard() {
 
 			{isAdding ? <GuestForm kind={addKind} weddingId={weddingId} onClose={() => setIsAdding(false)} onSaved={async () => { setIsAdding(false); setNotice("Invitation saved."); await loadDashboard(); }} onError={setError} /> : null}
 			{editing ? <EditGuestForm entry={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setNotice("Invitation updated."); await loadDashboard(); }} onError={setError} /> : null}
+			{isEditingMusic ? <MusicForm onClose={() => setIsEditingMusic(false)} onSaved={(message) => { setIsEditingMusic(false); setNotice(message); }} /> : null}
 		</main>
 	);
 }
@@ -323,6 +339,110 @@ function EditGuestForm({ entry, onClose, onSaved, onError }: { entry: GuestEntry
 	const [saving, setSaving] = useState(false);
 	async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); const inviteSlug = String(form.get("invite_slug") ?? "").trim(); if (!inviteSlug) { onError("Invitation slug is required."); return; } setSaving(true); onError(""); try { const guestPayload = { display_name: String(form.get("display_name")), guest_name: nullable(form.get("guest_name")), family_name: nullable(form.get("family_name")), phone: nullable(form.get("phone")), max_guests: Number(form.get("max_guests")), invited_by: form.get("invited_by"), ...(entry.group ? {} : { invite_slug: inviteSlug }) }; const guestResponse = await fetch(`/api/admin/guests/${entry.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(guestPayload) }); if (!guestResponse.ok) { const responseBody = await guestResponse.json().catch(() => null) as { error?: string } | null; throw new Error(responseBody?.error || "Unable to update invitation."); } if (entry.group) { const members = String(form.get("members") ?? "").split("\n").map((member) => member.trim()).filter(Boolean); const groupResponse = await fetch(`/api/admin/groups/${entry.group.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: String(form.get("display_name")), members, invite_slug: inviteSlug }) }); if (!groupResponse.ok) { const responseBody = await groupResponse.json().catch(() => null) as { error?: string } | null; throw new Error(responseBody?.error || "Invitation updated, but group members could not be saved."); } } await onSaved(); } catch (submitError) { onError(submitError instanceof Error ? submitError.message : "Unable to update invitation."); } finally { setSaving(false); } }
 	return <Modal title={`Edit ${entry.group?.label ?? entry.display_name}`} onClose={onClose}><form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2"><Field name="display_name" label="Display name" defaultValue={entry.group?.label ?? entry.display_name} required /><Field name="guest_name" label="Guest name" defaultValue={entry.guest_name ?? ""} /><Field name="family_name" label="Family name" defaultValue={entry.family_name ?? ""} /><Field name="phone" label="Phone" defaultValue={entry.phone ?? ""} /><Field name="max_guests" label="Maximum guests" type="number" defaultValue={String(entry.max_guests)} required /><label className="text-sm font-medium text-[#51442a]">Invited by<select name="invited_by" defaultValue={entry.invited_by} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="bride">Bride</option><option value="groom">Groom</option></select></label><Field name="invite_slug" label="Invitation slug" defaultValue={entry.invite_slug} required />{entry.group ? <label className="sm:col-span-2 text-sm font-medium text-[#51442a]">Group members, one per line<textarea name="members" required rows={5} defaultValue={entry.group.members.map((member) => member.full_name).join("\n")} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}<div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={onClose} className="px-4 py-2 text-sm">Cancel</button><button disabled={saving} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold">{saving ? "Saving..." : "Save changes"}</button></div></form></Modal>;
+}
+
+function MusicForm({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
+	const [currentMusic, setCurrentMusic] = useState<MusicInfo | null>(null);
+	const [selectedFile, setSelectedFile] = useState<File | null>(null);
+	const [loading, setLoading] = useState(true);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState("");
+	const audioRef = useRef<HTMLAudioElement | null>(null);
+
+	useEffect(() => {
+		const loadTimer = window.setTimeout(() => {
+			void (async () => {
+				try {
+					const response = await fetch("/api/admin/settings/music", { cache: "no-store" });
+					const body = await response.json().catch(() => null) as { music?: MusicInfo | null; error?: string } | null;
+					if (!response.ok) throw new Error(body?.error ?? "Unable to load music settings.");
+					setCurrentMusic(body?.music ?? null);
+				} catch (loadError) {
+					setError(loadError instanceof Error ? loadError.message : "Unable to load music settings.");
+				} finally {
+					setLoading(false);
+				}
+			})();
+		}, 0);
+
+		return () => {
+			window.clearTimeout(loadTimer);
+			stopPreview();
+		};
+	}, []);
+
+	function stopPreview() {
+		if (!audioRef.current) return;
+		audioRef.current.pause();
+		audioRef.current.src = "";
+		audioRef.current = null;
+	}
+
+	function preview(source: string) {
+		stopPreview();
+		const audio = new Audio(source);
+		audioRef.current = audio;
+		void audio.play().catch(() => setError("Unable to preview this audio file."));
+	}
+
+	function previewCurrent() {
+		if (!currentMusic) return;
+		preview(currentMusic.isLegacy ? "/audio/wedding-music.mp3" : storagePublicUrl("wedding-assets", currentMusic.path));
+	}
+
+	function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0] ?? null;
+		setError("");
+		if (!file) { setSelectedFile(null); return; }
+		if (file.type !== "audio/mpeg" && !file.name.toLowerCase().endsWith(".mp3")) {
+			setSelectedFile(null);
+			setError("Unsupported file. Please choose an MP3 audio file.");
+			event.target.value = "";
+			return;
+		}
+		setSelectedFile(file);
+	}
+
+	async function saveMusic() {
+		if (!selectedFile) { setError("Choose an MP3 file before saving."); return; }
+		setSaving(true);
+		setError("");
+		try {
+			const form = new FormData();
+			form.set("music", selectedFile);
+			const response = await fetch("/api/admin/settings/music", { method: "POST", body: form });
+			const body = await response.json().catch(() => null) as { music?: MusicInfo | null; error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to save music.");
+			setCurrentMusic(body?.music ?? null);
+			onSaved("Wedding music saved.");
+		} catch (saveError) {
+			setError(saveError instanceof Error ? saveError.message : "Unable to save music.");
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	async function removeMusic() {
+		if (!currentMusic || !window.confirm("Remove the current wedding music?")) return;
+		setSaving(true);
+		setError("");
+		try {
+			const response = await fetch("/api/admin/settings/music", { method: "DELETE" });
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to remove music.");
+			stopPreview();
+			setCurrentMusic(null);
+			onSaved("Wedding music removed.");
+		} catch (removeError) {
+			setError(removeError instanceof Error ? removeError.message : "Unable to remove music.");
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	function close() { stopPreview(); onClose(); }
+
+	return <Modal title="Edit Music" onClose={close}><div className="space-y-5"><div><p className="text-sm font-medium text-[#51442a]">Current music</p>{loading ? <p className="mt-1 text-sm text-[#74675a]">Loading music...</p> : currentMusic ? <div className="mt-2 flex flex-wrap items-center gap-3"><p className="text-sm text-[#3d342d]">{currentMusic.filename}</p><button type="button" onClick={previewCurrent} className="rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">Preview / Play</button></div> : <p className="mt-1 text-sm text-[#74675a]">No music configured.</p>}</div><label className="block text-sm font-medium text-[#51442a]">Upload new MP3<input type="file" accept="audio/mpeg,.mp3" onChange={chooseFile} className="mt-2 block w-full text-sm text-[#62594f] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f2e8d5] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#51442a]" /></label>{selectedFile ? <div className="rounded-lg bg-[#f6efda] px-3 py-2 text-sm text-[#51442a]"><span className="font-medium">Selected file:</span> {selectedFile.name}<button type="button" onClick={() => preview(URL.createObjectURL(selectedFile))} className="ml-3 font-semibold text-[#715f24] underline">Preview</button></div> : null}{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfd3ba] pt-4"><button type="button" disabled={!currentMusic || saving} onClick={removeMusic} className="rounded-lg border border-[#dcaaa0] px-3 py-2 text-sm font-semibold text-[#874336] hover:bg-[#f9e4df] disabled:cursor-not-allowed disabled:opacity-50">Remove music</button><div className="flex gap-2"><button type="button" onClick={close} disabled={saving} className="px-4 py-2 text-sm">Cancel</button><button type="button" disabled={!selectedFile || saving} onClick={saveMusic} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-[#2e261f] disabled:cursor-not-allowed disabled:opacity-60">{saving ? "Saving..." : "Save music"}</button></div></div></div></Modal>;
 }
 
 function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) { return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center bg-[#2f2a27]/50 p-4"><div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto border border-[#d9c9a7] bg-[#fffdf9] p-6 shadow-2xl"><div className="mb-6 flex items-center justify-between"><h2 className="font-display text-2xl text-[#3d342d]">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="text-xl text-[#74675a]">&times;</button></div>{children}</div></div>; }

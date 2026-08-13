@@ -4,9 +4,9 @@ import { Music2 } from "lucide-react";
 import { useAudio } from "@/context/AudioProvider";
 
 export default function MusicToggle() {
-  const { isPlaying, toggle, isUnlocked } = useAudio();
+  const { hasMusic, isPlaying, toggle, isUnlocked } = useAudio();
 
-  if (!isUnlocked) return null; // stays hidden until the landing "Tap to Open" gesture
+  if (!hasMusic || !isUnlocked) return null; // stays hidden until the landing "Tap to Open" gesture
 
   return (
     <button

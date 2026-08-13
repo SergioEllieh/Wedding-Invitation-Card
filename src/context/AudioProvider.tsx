@@ -8,10 +8,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { storagePublicUrl } from "@/lib/supabase/storage";
+
+const LEGACY_MUSIC_PATH = "legacy-static";
 
 interface AudioContextValue {
   isPlaying: boolean;
   isUnlocked: boolean;
+  hasMusic: boolean;
   /** Call once, from the "Tap to Open" gesture, to satisfy autoplay policies. */
   unlockAndPlay: () => void;
   toggle: () => void;
@@ -19,20 +23,25 @@ interface AudioContextValue {
 
 const AudioCtx = createContext<AudioContextValue | null>(null);
 
-export function AudioProvider({ children }: { children: ReactNode }) {
+export function AudioProvider({ children, musicPath }: { children: ReactNode; musicPath: string | null }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const musicUrl = musicPath === LEGACY_MUSIC_PATH
+    ? "/audio/wedding-music.mp3"
+    : musicPath
+      ? storagePublicUrl("wedding-assets", musicPath)
+      : null;
 
   const getAudio = useCallback(() => {
-    if (!audioRef.current && typeof window !== "undefined") {
-      const el = new Audio("/audio/wedding-music.mp3");
+    if (!audioRef.current && musicUrl && typeof window !== "undefined") {
+      const el = new Audio(musicUrl);
       el.loop = true;
       el.volume = 0.5;
       audioRef.current = el;
     }
     return audioRef.current;
-  }, []);
+  }, [musicUrl]);
 
   // Must be triggered directly by a user gesture (the "Tap to Open" tap) —
   // browsers block unprompted autoplay of audio with sound.
@@ -63,7 +72,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   }, [getAudio, isPlaying]);
 
   return (
-    <AudioCtx.Provider value={{ isPlaying, isUnlocked, unlockAndPlay, toggle }}>
+    <AudioCtx.Provider value={{ isPlaying, isUnlocked, hasMusic: Boolean(musicUrl), unlockAndPlay, toggle }}>
       {children}
     </AudioCtx.Provider>
   );
