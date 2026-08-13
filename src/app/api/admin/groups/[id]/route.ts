@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { normalizeRequiredInviteSlug } from "@/lib/inviteSlug";
 import { createServiceClient, requireAdmin } from "@/lib/supabase/server";
 
 const updateGroupSchema = z.object({
   label: z.string().min(1).max(200).optional(),
   rsvp_mode: z.enum(["group", "individual"]).optional(),
   members: z.array(z.string().min(1).max(200)).min(1).max(50).optional(),
+  invite_slug: z.string().trim().min(1, "Invitation slug is required.").max(200).optional(),
 });
 
 export async function PATCH(
@@ -27,9 +29,9 @@ export async function PATCH(
   const supabase = createServiceClient();
   const { data: group, error: groupError } = await supabase
     .from("invitation_groups")
-    .select("id, guest_id")
+    .select("id, guest_id, wedding_id")
     .eq("id", id)
-    .maybeSingle<{ id: string; guest_id: string }>();
+    .maybeSingle<{ id: string; guest_id: string; wedding_id: string }>();
 
   if (groupError || !group) {
     return NextResponse.json({ error: "Invitation group not found" }, { status: 404 });
@@ -39,6 +41,48 @@ export async function PATCH(
   const groupUpdates: Record<string, unknown> = {};
   if (updates.label) groupUpdates.label = updates.label;
   if (updates.rsvp_mode) groupUpdates.rsvp_mode = updates.rsvp_mode;
+
+  if (updates.invite_slug !== undefined) {
+    const inviteSlug = normalizeRequiredInviteSlug(updates.invite_slug);
+    if (!inviteSlug) {
+      return NextResponse.json({ error: "Invitation slug must contain URL-safe characters." }, { status: 400 });
+    }
+
+    const { data: conflictingGuest, error: conflictError } = await supabase
+      .from("guests")
+      .select("id")
+      .eq("wedding_id", group.wedding_id)
+      .eq("invite_slug", inviteSlug)
+      .neq("id", group.guest_id)
+      .maybeSingle<{ id: string }>();
+
+    if (conflictError) {
+      console.error("Failed to validate group invitation slug", conflictError);
+      return NextResponse.json({ error: "Failed to validate invitation slug" }, { status: 500 });
+    }
+
+    if (conflictingGuest) {
+      return NextResponse.json(
+        { error: "This invitation slug is already in use. Please choose another one." },
+        { status: 409 }
+      );
+    }
+
+    const { error: slugError } = await supabase
+      .from("guests")
+      .update({ invite_slug: inviteSlug })
+      .eq("id", group.guest_id);
+    if (slugError) {
+      if (slugError.code === "23505") {
+        return NextResponse.json(
+          { error: "This invitation slug is already in use. Please choose another one." },
+          { status: 409 }
+        );
+      }
+      console.error("Failed to update group invitation slug", slugError);
+      return NextResponse.json({ error: "Failed to update invitation slug" }, { status: 500 });
+    }
+  }
 
   if (Object.keys(groupUpdates).length > 0) {
     const { error } = await supabase.from("invitation_groups").update(groupUpdates).eq("id", id);
@@ -60,6 +104,23 @@ export async function PATCH(
   }
 
   if (updates.members) {
+    const { data: guest, error: guestError } = await supabase
+      .from("guests")
+      .select("max_guests")
+      .eq("id", group.guest_id)
+      .maybeSingle<{ max_guests: number }>();
+
+    if (guestError || !guest) {
+      return NextResponse.json({ error: "Invitation guest not found" }, { status: 404 });
+    }
+
+    if (updates.members.length !== guest.max_guests) {
+      return NextResponse.json(
+        { error: "The maximum guest count must match the number of named members" },
+        { status: 400 }
+      );
+    }
+
     const { error: deleteError } = await supabase
       .from("invitation_group_members")
       .delete()

@@ -96,7 +96,7 @@ export default function OurStory() {
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.6, delay: 0.55 + index * 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className={`absolute bottom-full h-24 w-24 sm:h-28 sm:w-28 ${milestone.title === "Hello" ? "h-16 w-28 sm:h-20 sm:w-32 right-0" : milestone.title === "Proposal" ? "mb-2 right-0 overflow-hidden" : "mb-2 left-4"}`}>
+            <div className={`absolute bottom-full h-24 w-24 sm:h-28 sm:w-28 ${milestone.title === "Hello" ? "-bottom-[10px] h-16 w-28 right-[10px] sm:h-20 sm:w-32" : milestone.title === "Proposal" ? "mb-2 right-[12px] overflow-hidden" : "mb-2 left-4"}`}>
               <Image src={milestone.image} alt={`${milestone.title} memory`} fill sizes="(max-width: 640px) 96px, 112px" className={`object-contain mix-blend-multiply ${milestone.title === "Proposal" ? "scale-110" : ""}`} />
             </div>
             {milestone.title !== "Hello" && <h3 className="font-display text-xl text-ink-700 sm:text-2xl">{milestone.title}</h3>}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generateUniqueInviteSlug } from "@/lib/inviteSlug";
+import { generateUniqueInviteSlug, normalizeRequiredInviteSlug } from "@/lib/inviteSlug";
 import { createServiceClient, requireAdmin } from "@/lib/supabase/server";
 
 const updateGuestSchema = z
@@ -13,8 +13,7 @@ const updateGuestSchema = z
     invitation_message: z.string().max(1000).nullable().optional(),
     max_guests: z.number().int().min(1).max(50).optional(),
     invited_by: z.enum(["bride", "groom"]).optional(),
-    preferred_locale: z.enum(["en", "ar"]).nullable().optional(),
-    invite_slug: z.string().min(1).max(200).optional(),
+    invite_slug: z.string().trim().min(1, "Invitation slug is required.").max(200).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one field must be provided",
@@ -48,6 +47,9 @@ export async function PATCH(
   const json = await request.json().catch(() => null);
   const parsed = updateGuestSchema.safeParse(json);
   if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path.includes("invite_slug"))) {
+      return NextResponse.json({ error: "Invitation slug is required." }, { status: 400 });
+    }
     return NextResponse.json({ error: "Invalid guest update payload" }, { status: 400 });
   }
 
@@ -73,10 +75,15 @@ export async function PATCH(
   const updatePayload: Record<string, unknown> = { ...updates };
 
   if (Object.prototype.hasOwnProperty.call(updates, "invite_slug")) {
+    const slugSource = normalizeRequiredInviteSlug(updates.invite_slug ?? "");
+    if (!slugSource) {
+      return NextResponse.json({ error: "Invitation slug must contain URL-safe characters." }, { status: 400 });
+    }
+
     const resolvedInviteSlug = await generateUniqueInviteSlug({
       supabase,
       weddingId: targetWeddingId,
-      source: updates.invite_slug ?? existing.invite_slug,
+      source: slugSource,
       excludeGuestId: existing.id,
     });
     updatePayload.invite_slug = resolvedInviteSlug;

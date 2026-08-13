@@ -1,16 +1,47 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/server";
-import type { CoupleSettings, GalleryImage, Guest, Rsvp, WeddingEvent } from "@/lib/types";
+import type {
+  CoupleSettings,
+  GalleryImage,
+  Guest,
+  InvitedGuest,
+  Rsvp,
+  WeddingEvent,
+} from "@/lib/types";
 
 const PUBLIC_GUEST_COLUMNS =
-  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, preferred_locale, created_at";
+  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, created_at";
 
 export interface InvitationData {
   guest: Guest;
+  invitedGuests: InvitedGuest[];
   rsvp: Rsvp | null;
   events: WeddingEvent[];
   couple: CoupleSettings;
   gallery: GalleryImage[];
+}
+
+export async function getInvitedGuests(guest: Guest): Promise<InvitedGuest[]> {
+  const supabase = createServiceClient();
+  const { data: group } = await supabase
+    .from("invitation_groups")
+    .select("id")
+    .eq("guest_id", guest.id)
+    .maybeSingle<{ id: string }>();
+
+  if (group) {
+    const { data: members } = await supabase
+      .from("invitation_group_members")
+      .select("id, full_name")
+      .eq("group_id", group.id)
+      .order("created_at")
+      .returns<InvitedGuest[]>();
+
+    if (members?.length) return members;
+  }
+
+  const fullName = [guest.guest_name, guest.family_name].filter(Boolean).join(" ") || guest.display_name;
+  return [{ id: guest.id, full_name: fullName }];
 }
 
 /**
@@ -30,7 +61,7 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
 
   if (!guest) return null;
 
-  const [{ data: rsvp }, { data: events }, { data: couple }, { data: gallery }] =
+  const [{ data: rsvp }, { data: events }, { data: couple }, { data: gallery }, invitedGuests] =
     await Promise.all([
       supabase.from("rsvps").select("*").eq("guest_id", guest.id).maybeSingle<Rsvp>(),
       supabase.from("wedding_events").select("*").order("starts_at").returns<WeddingEvent[]>(),
@@ -40,12 +71,14 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
         .select("*")
         .order("sort_order")
         .returns<GalleryImage[]>(),
+      getInvitedGuests(guest),
     ]);
 
   if (!couple) return null;
 
   return {
     guest,
+    invitedGuests,
     rsvp: rsvp ?? null,
     events: events ?? [],
     couple,

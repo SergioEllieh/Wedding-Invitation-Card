@@ -11,10 +11,11 @@ import RSVPSection from "@/components/sections/RSVPSection";
 import GiftSection from "@/components/sections/GiftSection";
 import Gallery from "@/components/sections/Gallery";
 import ThankYou from "@/components/sections/ThankYou";
-import type { CoupleSettings, GalleryImage, Guest, Rsvp, WeddingEvent } from "@/lib/types";
+import type { CoupleSettings, GalleryImage, Guest, InvitedGuest, Rsvp, WeddingEvent } from "@/lib/types";
 
 interface Props {
   guest: Guest;
+  invitedGuests: InvitedGuest[];
   rsvp: Rsvp | null;
   events: WeddingEvent[];
   couple: CoupleSettings;
@@ -27,7 +28,7 @@ interface Props {
  * after that is reached purely by scrolling, never by a "Next" button.
  * Shared by both /[locale]/[slug] and the canonical /invite/[slug] route.
  */
-export default function InvitationClient({ guest, rsvp, events, couple, gallery }: Props) {
+export default function InvitationClient({ guest, invitedGuests, rsvp, events, couple, gallery }: Props) {
   const [isOpened, setIsOpened] = useState(false);
 
   const ceremony = events.find((e) => e.kind === "ceremony");
@@ -51,7 +52,7 @@ export default function InvitationClient({ guest, rsvp, events, couple, gallery 
 
           {isOpened && (
             <div className="invite-content-layer">
-              <CoupleSection couple={couple} />
+              <CoupleSection couple={couple} inviteSlug={guest.invite_slug} />
               <DecorativeImageSeparator {...separatorImages.dateToCountdown} />
               <Countdown weddingDate={couple.wedding_date} />
               <DecorativeImageSeparator {...separatorImages.countdownToLocation} />
@@ -61,7 +62,7 @@ export default function InvitationClient({ guest, rsvp, events, couple, gallery 
               <DecorativeImageSeparator {...separatorImages.locationToGift} />
               <GiftSection guest={guest} couple={couple} />
               <DecorativeImageSeparator {...separatorImages.giftToRsvp} />
-              <RSVPSection guest={guest} initialRsvp={rsvp} />
+              <RSVPSection guest={guest} invitedGuests={invitedGuests} initialRsvp={rsvp} />
               <Gallery images={gallery} />
               <DecorativeImageSeparator {...separatorImages.rsvpToFooter} />
               <ThankYou couple={couple} />

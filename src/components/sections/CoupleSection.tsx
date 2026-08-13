@@ -7,8 +7,30 @@ import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { CoupleSettings } from "@/lib/types";
 import { storagePublicUrl } from "@/lib/supabase/storage";
 
-export default function CoupleSection({ couple }: { couple: CoupleSettings }) {
+function titleCase(value: string) {
+  return value.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase());
+}
+
+function formatSlugName(slug: string) {
+  const parts = slug.split("-").filter(Boolean);
+  const [firstName, secondName, familyName] = parts;
+
+  if (firstName && secondName && familyName && parts.length === 3 && !parts.includes("and")) {
+    return `${titleCase(firstName)} and ${titleCase(secondName)} ${titleCase(familyName)}`;
+  }
+
+  return parts.map((part) => (part === "and" ? part : titleCase(part))).join(" ");
+}
+
+export default function CoupleSection({
+  couple,
+  inviteSlug,
+}: {
+  couple: CoupleSettings;
+  inviteSlug: string;
+}) {
   const t = useTranslations();
+  const invitationName = formatSlugName(inviteSlug);
 
   return (
     <section className="px-6 py-24 text-center text-ink-700">
@@ -60,9 +82,13 @@ export default function CoupleSection({ couple }: { couple: CoupleSettings }) {
           <span>{couple.bride_name}</span>
         </h2>
 
-        <p className="mt-8 max-w-xl font-body text-base leading-relaxed !text-ink-700 sm:text-lg">
-          joyfully invite you to celebrate their wedding celebration
-        </p>
+        <div className="mt-8 flex max-w-xl flex-col items-center font-body leading-relaxed !text-ink-700">
+          <p className="text-base sm:text-lg">joyfully invite you</p>
+          <p className="mt-5 max-w-full text-center font-display text-2xl italic !text-ink-700 sm:text-3xl">
+            {invitationName}
+          </p>
+          <p className="mt-5 text-base sm:text-lg">to celebrate their wedding celebration</p>
+        </div>
         <p className="mt-4 text-center font-display text-sm tracking-[0.3em] text-brass-dark">ON</p>
 
         <ScratchDate />

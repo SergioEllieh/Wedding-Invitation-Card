@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getInvitedGuests } from "@/lib/supabase/invitation";
 import { sendRsvpNotification } from "@/lib/resend";
 import type { Guest, Rsvp } from "@/lib/types";
 
 const PUBLIC_GUEST_COLUMNS =
-  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, preferred_locale, created_at";
+  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, created_at";
 
 const rsvpSchema = z.object({
   invite_slug: z.string().min(1),
   status: z.enum(["yes", "no"]),
-  attending_count: z.number().int().min(0),
-  guest_names: z.array(z.string().min(1)).max(50).default([]),
+  invited_guest_ids: z.array(z.string().uuid()).max(50).default([]),
   message: z.string().max(1000).nullable().default(null),
 });
 
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid RSVP payload" }, { status: 400 });
   }
 
-  const { invite_slug, status, attending_count, guest_names, message } = parsed.data;
+  const { invite_slug, status, invited_guest_ids, message } = parsed.data;
   const supabase = createServiceClient();
 
   const { data: guest } = await supabase
@@ -42,7 +42,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
   }
 
-  const finalCount = status === "no" ? 0 : attending_count;
+  const invitedGuests = await getInvitedGuests(guest);
+  const invitedGuestById = new Map(invitedGuests.map((invitedGuest) => [invitedGuest.id, invitedGuest]));
+  const selectedGuestIds = status === "yes" ? invited_guest_ids : [];
+  const uniqueSelectedGuestIds = new Set(selectedGuestIds);
+
+  if (
+    (status === "yes" && selectedGuestIds.length === 0) ||
+    uniqueSelectedGuestIds.size !== selectedGuestIds.length ||
+    selectedGuestIds.some((id) => !invitedGuestById.has(id))
+  ) {
+    return NextResponse.json({ error: "Selected attendees are not valid for this invitation" }, { status: 422 });
+  }
+
+  const selectedNames = selectedGuestIds.map((id) => invitedGuestById.get(id)!.full_name);
+  const finalCount = selectedGuestIds.length;
   if (finalCount > guest.max_guests) {
     return NextResponse.json(
       { error: `attending_count exceeds max_guests (${guest.max_guests})` },
@@ -57,7 +71,8 @@ export async function POST(request: NextRequest) {
         guest_id: guest.id,
         status,
         attending_count: finalCount,
-        guest_names: status === "yes" ? guest_names : [],
+        invited_guest_ids: selectedGuestIds,
+        guest_names: selectedNames,
         message,
       },
       { onConflict: "guest_id" }
@@ -66,7 +81,11 @@ export async function POST(request: NextRequest) {
     .single<Rsvp>();
 
   if (error || !saved) {
-    return NextResponse.json({ error: "Failed to save RSVP" }, { status: 500 });
+    console.error("RSVP save error:", error);
+    return NextResponse.json(
+      { error: error?.message ?? "RSVP was not returned after saving" },
+      { status: 500 }
+    );
   }
 
   // Best-effort — never blocks the response to the guest.

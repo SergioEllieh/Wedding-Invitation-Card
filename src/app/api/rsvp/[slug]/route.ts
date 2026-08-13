@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getInvitedGuests } from "@/lib/supabase/invitation";
 import type { Guest, Rsvp } from "@/lib/types";
 
 const PUBLIC_GUEST_COLUMNS =
-  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, preferred_locale, created_at";
+  "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, created_at";
 
 /**
  * GET /api/rsvp/[slug] — fetch the current RSVP state for a guest.
@@ -30,5 +31,6 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     .eq("guest_id", guest.id)
     .maybeSingle<Rsvp>();
 
-  return NextResponse.json({ guest, rsvp: rsvp ?? null });
+  const invitedGuests = await getInvitedGuests(guest);
+  return NextResponse.json({ guest, invitedGuests, rsvp: rsvp ?? null });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { generateUniqueInviteSlug } from "@/lib/inviteSlug";
+import { generateUniqueInviteSlug, normalizeRequiredInviteSlug } from "@/lib/inviteSlug";
 import { createServiceClient, requireAdmin } from "@/lib/supabase/server";
 
 const createGuestSchema = z.object({
@@ -12,8 +12,7 @@ const createGuestSchema = z.object({
   invitation_message: z.string().max(1000).nullable().optional(),
   max_guests: z.number().int().min(1).max(50).default(1),
   invited_by: z.enum(["bride", "groom"]),
-  preferred_locale: z.enum(["en", "ar"]).nullable().optional(),
-  invite_slug: z.string().min(1).max(200).optional(),
+  invite_slug: z.string().trim().min(1, "Invitation slug is required.").max(200),
 });
 
 type AdminGuest = {
@@ -26,13 +25,15 @@ type AdminGuest = {
   phone: string | null;
   max_guests: number;
   invited_by: "bride" | "groom";
-  preferred_locale: "en" | "ar" | null;
 };
 
 type AdminRsvp = {
   guest_id: string;
   status: "yes" | "no";
   attending_count: number;
+  invited_guest_ids: string[];
+  guest_names: string[];
+  message: string | null;
 };
 
 type InvitationGroup = {
@@ -48,6 +49,19 @@ type InvitationGroupMember = {
   full_name: string;
   rsvp_status: "pending" | "yes" | "no";
   attending_count: number;
+};
+
+type AdminEntry = AdminGuest & {
+  member_id: string | null;
+  rsvp: Pick<AdminRsvp, "status" | "attending_count"> | null;
+  group: (InvitationGroup & { members: InvitationGroupMember[] }) | null;
+};
+
+type AdminMessage = {
+  id: string;
+  display_name: string;
+  status: "yes" | "no";
+  message: string;
 };
 
 function isWeddingInviteSlugConflict(error: unknown): boolean {
@@ -66,7 +80,7 @@ export async function GET() {
   const supabase = createServiceClient();
   const { data: guests, error: guestsError } = await supabase
     .from("guests")
-    .select("id, wedding_id, invite_slug, guest_name, family_name, display_name, phone, max_guests, invited_by, preferred_locale")
+    .select("id, wedding_id, invite_slug, guest_name, family_name, display_name, phone, max_guests, invited_by")
     .order("display_name")
     .returns<AdminGuest[]>();
 
@@ -79,7 +93,7 @@ export async function GET() {
   const [{ data: rsvps, error: rsvpsError }, { data: groups, error: groupsError }] =
     await Promise.all([
       guestIds.length
-        ? supabase.from("rsvps").select("guest_id, status, attending_count").in("guest_id", guestIds).returns<AdminRsvp[]>()
+        ? supabase.from("rsvps").select("guest_id, status, attending_count, invited_guest_ids, guest_names, message").in("guest_id", guestIds).returns<AdminRsvp[]>()
         : Promise.resolve({ data: [] as AdminRsvp[], error: null }),
       guestIds.length
         ? supabase.from("invitation_groups").select("id, guest_id, label, rsvp_mode").in("guest_id", guestIds).returns<InvitationGroup[]>()
@@ -115,22 +129,68 @@ export async function GET() {
     membersByGroupId.set(member.group_id, groupMembers);
   }
 
-  const entries = guests.map((guest) => {
+  const entries = guests.flatMap<AdminEntry>((guest) => {
     const group = groupByGuestId.get(guest.id);
-    return {
+    const rsvp = rsvpByGuestId.get(guest.id) ?? null;
+    if (!group) {
+      return [{ ...guest, member_id: null, rsvp, group: null }];
+    }
+
+    const groupMembers = membersByGroupId.get(group.id) ?? [];
+    const selectedMemberIds = new Set(rsvp?.invited_guest_ids ?? []);
+    const selectedMemberNames = new Set(rsvp?.guest_names ?? []);
+    return groupMembers.map((member) => ({
       ...guest,
-      rsvp: rsvpByGuestId.get(guest.id) ?? null,
-      group: group ? { ...group, members: membersByGroupId.get(group.id) ?? [] } : null,
-    };
+      member_id: member.id,
+      display_name: member.full_name,
+      rsvp:
+        !rsvp
+          ? null
+          : {
+              status:
+                rsvp.status === "yes" &&
+                (selectedMemberIds.has(member.id) ||
+                  (selectedMemberIds.size === 0 && selectedMemberNames.has(member.full_name)))
+                  ? "yes"
+                  : "no",
+              attending_count:
+                rsvp.status === "yes" &&
+                (selectedMemberIds.has(member.id) ||
+                  (selectedMemberIds.size === 0 && selectedMemberNames.has(member.full_name)))
+                  ? 1
+                  : 0,
+            },
+      group: { ...group, members: groupMembers },
+    }));
   });
 
-  const overview = entries.reduce(
+  const messages = guests.flatMap<AdminMessage>((guest) => {
+    const rsvp = rsvpByGuestId.get(guest.id);
+    const message = rsvp?.message?.trim();
+    if (!rsvp || !message) return [];
+
+    const group = groupByGuestId.get(guest.id);
+    return [{
+      id: guest.id,
+      display_name: group?.label ?? guest.display_name,
+      status: rsvp.status,
+      message,
+    }];
+  });
+
+  const overview = entries.reduce<{
+    totalInvited: number;
+    confirmed: number;
+    declined: number;
+    pending: number;
+    expectedAttendees: number;
+  }>(
     (totals, entry) => {
-      totals.totalInvited += entry.max_guests;
+      totals.totalInvited += 1;
       if (!entry.rsvp) totals.pending += 1;
       else if (entry.rsvp.status === "yes") {
         totals.confirmed += 1;
-        totals.expectedAttendees += entry.rsvp.attending_count;
+        totals.expectedAttendees += 1;
       } else {
         totals.declined += 1;
       }
@@ -139,7 +199,7 @@ export async function GET() {
     { totalInvited: 0, confirmed: 0, declined: 0, pending: 0, expectedAttendees: 0 }
   );
 
-  return NextResponse.json({ entries, overview });
+  return NextResponse.json({ entries, messages, overview });
 }
 
 /**
@@ -156,6 +216,9 @@ export async function POST(request: NextRequest) {
   const json = await request.json().catch(() => null);
   const parsed = createGuestSchema.safeParse(json);
   if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path.includes("invite_slug"))) {
+      return NextResponse.json({ error: "Invitation slug is required." }, { status: 400 });
+    }
     return NextResponse.json({ error: "Invalid guest payload" }, { status: 400 });
   }
 
@@ -168,11 +231,13 @@ export async function POST(request: NextRequest) {
     invitation_message,
     max_guests,
     invited_by,
-    preferred_locale,
     invite_slug,
   } = parsed.data;
 
-  const slugSource = invite_slug?.trim() || display_name;
+  const slugSource = normalizeRequiredInviteSlug(invite_slug);
+  if (!slugSource) {
+    return NextResponse.json({ error: "Invitation slug must contain URL-safe characters." }, { status: 400 });
+  }
   const supabase = createServiceClient();
 
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -194,7 +259,7 @@ export async function POST(request: NextRequest) {
         invitation_message: invitation_message ?? null,
         max_guests,
         invited_by,
-        preferred_locale: preferred_locale ?? null,
+        preferred_locale: "en",
       })
       .select("*")
       .single();

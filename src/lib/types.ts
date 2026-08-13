@@ -4,7 +4,6 @@
 
 export type InvitedBy = "bride" | "groom";
 export type RsvpStatus = "pending" | "yes" | "no";
-export type Locale = "en" | "ar";
 
 export interface Guest {
   id: string;
@@ -15,7 +14,6 @@ export interface Guest {
   invitation_message: string | null;
   max_guests: number;
   invited_by: InvitedBy;
-  preferred_locale: Locale | null;
   created_at: string;
 }
 
@@ -25,9 +23,15 @@ export interface Rsvp {
   status: RsvpStatus;
   attending_count: number;
   guest_names: string[] | null;
+  invited_guest_ids: string[];
   message: string | null;
   responded_at: string | null;
   updated_at: string;
+}
+
+export interface InvitedGuest {
+  id: string;
+  full_name: string;
 }
 
 export interface WeddingEvent {
@@ -61,6 +65,7 @@ export interface CoupleSettings {
 /** Shape returned by GET /api/rsvp/[slug] — everything a page needs to render for one guest. */
 export interface InvitationPayload {
   guest: Guest;
+  invitedGuests: InvitedGuest[];
   rsvp: Rsvp | null;
   events: WeddingEvent[];
   couple: CoupleSettings;

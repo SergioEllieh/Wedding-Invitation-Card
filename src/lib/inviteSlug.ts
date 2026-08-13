@@ -8,7 +8,21 @@ const MAX_COLLISION_ATTEMPTS = 5000;
  * Example: "Joseph & Maria Khoury" -> "joseph-and-maria-khoury"
  */
 export function normalizeInviteSlug(value: string): string {
-  const normalized = value
+  const normalized = normalizeSlugValue(value);
+
+  return normalized || FALLBACK_SLUG;
+}
+
+/**
+ * Normalizes an explicitly supplied slug without manufacturing a fallback.
+ * Use this for flows where the admin must provide a meaningful URL segment.
+ */
+export function normalizeRequiredInviteSlug(value: string): string | null {
+  return normalizeSlugValue(value) || null;
+}
+
+function normalizeSlugValue(value: string): string {
+  return value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -16,8 +30,6 @@ export function normalizeInviteSlug(value: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "");
-
-  return normalized || FALLBACK_SLUG;
 }
 
 function buildCollisionCandidate(baseSlug: string, attempt: number): string {

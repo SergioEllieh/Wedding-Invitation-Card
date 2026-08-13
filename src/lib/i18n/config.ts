@@ -1,11 +1,10 @@
-export const locales = ["en", "ar"] as const;
+export const locales = ["en"] as const;
 export type AppLocale = (typeof locales)[number];
 
 export const defaultLocale: AppLocale = "en";
 
 export const localeDirection: Record<AppLocale, "ltr" | "rtl"> = {
   en: "ltr",
-  ar: "rtl",
 };
 
 export function isAppLocale(value: string): value is AppLocale {

@@ -3,13 +3,15 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import SectionReveal from "@/components/ui/SectionReveal";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
-import type { Guest, Rsvp, RsvpStatus } from "@/lib/types";
+import type { Guest, InvitedGuest, Rsvp, RsvpStatus } from "@/lib/types";
 
 export default function RSVPSection({
   guest,
+  invitedGuests,
   initialRsvp,
 }: {
   guest: Guest;
+  invitedGuests: InvitedGuest[];
   initialRsvp: Rsvp | null;
 }) {
   const [rsvp, setRsvp] = useState<Rsvp | null>(initialRsvp);
@@ -29,6 +31,7 @@ export default function RSVPSection({
   return (
     <RsvpForm
       guest={guest}
+      invitedGuests={invitedGuests}
       initialRsvp={rsvp}
       onSaved={(saved) => {
         setRsvp(saved);
@@ -63,18 +66,27 @@ function ConfirmationView({ rsvp, onEdit }: { rsvp: Rsvp; onEdit: () => void }) 
 
 function RsvpForm({
   guest,
+  invitedGuests,
   initialRsvp,
   onSaved,
 }: {
   guest: Guest;
+  invitedGuests: InvitedGuest[];
   initialRsvp: Rsvp | null;
   onSaved: (rsvp: Rsvp) => void;
 }) {
   const t = useTranslations();
   const [status, setStatus] = useState<RsvpStatus>(initialRsvp?.status ?? "pending");
-  const [attendingCount, setAttendingCount] = useState(initialRsvp?.attending_count || 1);
-  const [guestNames, setGuestNames] = useState<string[]>(initialRsvp?.guest_names ?? []);
-  const [nameDraft, setNameDraft] = useState("");
+  const [selectedGuestIds, setSelectedGuestIds] = useState<string[]>(() => {
+    const allowedIds = new Set(invitedGuests.map((invitedGuest) => invitedGuest.id));
+    const savedIds = initialRsvp?.invited_guest_ids?.filter((id) => allowedIds.has(id));
+    if (savedIds?.length) return savedIds;
+
+    const savedNames = new Set(initialRsvp?.guest_names ?? []);
+    return invitedGuests
+      .filter((invitedGuest) => savedNames.has(invitedGuest.full_name))
+      .map((invitedGuest) => invitedGuest.id);
+  });
   const [message, setMessage] = useState(initialRsvp?.message ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -83,29 +95,28 @@ function RsvpForm({
     setStatus(next);
     setError(null);
     if (next === "no") {
-      setAttendingCount(0);
-      setGuestNames([]);
-    } else if (attendingCount === 0) {
-      setAttendingCount(1);
+      setSelectedGuestIds([]);
     }
   }
 
-  function addName() {
-    const name = nameDraft.trim();
-    if (!name) return;
-    if (guestNames.length >= guest.max_guests) return;
-    setGuestNames((names) => [...names, name]);
-    setNameDraft("");
+  function toggleGuest(id: string) {
+    setSelectedGuestIds((ids) =>
+      ids.includes(id) ? ids.filter((selectedId) => selectedId !== id) : [...ids, id]
+    );
   }
 
-  function removeName(index: number) {
-    setGuestNames((names) => names.filter((_, i) => i !== index));
-  }
+  const selectedGuestNames = invitedGuests
+    .filter((invitedGuest) => selectedGuestIds.includes(invitedGuest.id))
+    .map((invitedGuest) => invitedGuest.full_name);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (status === "pending") return;
-    if (status === "yes" && attendingCount > guest.max_guests) {
+    if (status === "yes" && selectedGuestIds.length === 0) {
+      setError(t("rsvp.attendeeRequired"));
+      return;
+    }
+    if (status === "yes" && selectedGuestIds.length > guest.max_guests) {
       setError(t("rsvp.maxExceeded").replace("{max}", String(guest.max_guests)));
       return;
     }
@@ -113,16 +124,18 @@ function RsvpForm({
     setIsSubmitting(true);
     setError(null);
     try {
+      const payload = {
+        invite_slug: guest.invite_slug,
+        status,
+        invited_guest_ids: status === "yes" ? selectedGuestIds : [],
+        guest_names: status === "yes" ? selectedGuestNames : [],
+        message: message || null,
+      };
+      console.log("RSVP payload:", payload);
       const res = await fetch("/api/rsvp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          invite_slug: guest.invite_slug,
-          status,
-          attending_count: status === "yes" ? attendingCount : 0,
-          guest_names: status === "yes" ? guestNames : [],
-          message: message || null,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -158,63 +171,37 @@ function RsvpForm({
 
           {status === "yes" && (
             <div className="space-y-6">
-              <label className="block">
+              <div>
                 <span className="mb-2 block text-xs uppercase tracking-widest2 text-brass-dark">
                   {t("rsvp.guestCountLabel")}
                 </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={guest.max_guests}
-                  value={attendingCount}
-                  onChange={(e) =>
-                    setAttendingCount(
-                      Math.min(guest.max_guests, Math.max(1, Number(e.target.value)))
-                    )
-                  }
-                  className="w-full rounded-lg border border-brass/40 bg-white px-4 py-3 font-body focus-visible:outline-none"
-                />
-              </label>
+                <p className="rounded-lg border border-brass/40 bg-white px-4 py-3 font-body text-ink-500">
+                  {t("rsvp.attendingCount").replace("{count}", String(selectedGuestIds.length))}
+                </p>
+              </div>
 
               <div>
                 <span className="mb-2 block text-xs uppercase tracking-widest2 text-brass-dark">
-                  {t("rsvp.guestNamesLabel")}
+                  {t("rsvp.attendeesLabel")}
                 </span>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={nameDraft}
-                    onChange={(e) => setNameDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addName();
-                      }
-                    }}
-                    placeholder={t("rsvp.guestNamesPlaceholder")}
-                    className="w-full rounded-lg border border-brass/40 bg-white px-4 py-3 font-body focus-visible:outline-none"
-                  />
-                </div>
-                {guestNames.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-2">
-                    {guestNames.map((name, i) => (
-                      <li
-                        key={`${name}-${i}`}
-                        className="flex items-center gap-2 rounded-full bg-brass/10 px-3 py-1 text-sm"
-                      >
-                        {name}
-                        <button
-                          type="button"
-                          onClick={() => removeName(i)}
-                          aria-label="Remove"
-                          className="text-brass-dark"
-                        >
-                          &times;
-                        </button>
+                <ul className="overflow-hidden rounded-lg border border-brass/40 bg-white">
+                  {invitedGuests.map((invitedGuest) => {
+                    const isSelected = selectedGuestIds.includes(invitedGuest.id);
+                    return (
+                      <li key={invitedGuest.id} className="border-b border-brass/20 last:border-b-0">
+                        <label className="flex cursor-pointer items-center gap-3 px-4 py-3 font-body text-ink-500">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleGuest(invitedGuest.id)}
+                            className="h-4 w-4 rounded border-brass/50 accent-brass focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                          />
+                          <span>{invitedGuest.full_name}</span>
+                        </label>
                       </li>
-                    ))}
-                  </ul>
-                )}
+                    );
+                  })}
+                </ul>
               </div>
             </div>
           )}

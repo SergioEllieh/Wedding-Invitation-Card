@@ -63,14 +63,13 @@ async function isAuthenticatedAdmin(request: NextRequest): Promise<boolean> {
 
 /**
  * Locale routing proxy (formerly "middleware", renamed in Next.js 16).
- * - Leaves already-prefixed URLs (/en/..., /ar/...) untouched unless they are
+ * - Leaves already-prefixed English URLs (/en/...) untouched unless they are
  *   within the admin section, which is checked server-side.
  * - Leaves /invite/<slug> untouched — that's the canonical, permanent,
  *   locale-less personalized invitation URL; app/invite/[slug]/page.tsx
- *   derives the locale itself from the guest's preferred_locale.
+ *   always renders in English.
  * - Redirects any other bare path (e.g. "/", or a legacy "/<slug>" link)
- *   to a locale-prefixed URL, preferring the browser's Accept-Language
- *   header, falling back to `en`.
+ *   to the English locale route.
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -85,22 +84,24 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname === "/ar" || pathname.startsWith("/ar/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/en${pathname.slice(3)}`;
+    return NextResponse.redirect(url);
+  }
+
   const isAdminLoginPath =
     pathname === "/admin/login" ||
     pathname === "/admin/login/" ||
     pathname.startsWith("/admin/login/") ||
     pathname === "/en/admin/login" ||
-    pathname === "/ar/admin/login" ||
-    pathname.startsWith("/en/admin/login/") ||
-    pathname.startsWith("/ar/admin/login/");
+    pathname.startsWith("/en/admin/login/");
 
   const isAdminPath =
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
     pathname === "/en/admin" ||
-    pathname.startsWith("/en/admin/") ||
-    pathname === "/ar/admin" ||
-    pathname.startsWith("/ar/admin/");
+    pathname.startsWith("/en/admin/");
 
   if (isAdminPath && !isAdminLoginPath) {
     const isAdminAuthenticated = await isAuthenticatedAdmin(request);
@@ -118,13 +119,8 @@ export async function proxy(request: NextRequest) {
   );
   if (pathnameHasLocale) return NextResponse.next();
 
-  const acceptLanguage = request.headers.get("accept-language") ?? "";
-  const preferred = acceptLanguage.toLowerCase().includes("ar")
-    ? "ar"
-    : defaultLocale;
-
   const url = request.nextUrl.clone();
-  url.pathname = `/${preferred}${pathname}`;
+  url.pathname = `/${defaultLocale}${pathname}`;
   return NextResponse.redirect(url);
 }
 
