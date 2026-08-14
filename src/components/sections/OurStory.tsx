@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
+import type { WeddingContent } from "@/lib/weddingContent";
 
 const HELLO_DATE_PLACEHOLDER = "Date coming later";
 
@@ -16,7 +17,7 @@ const path =
   "M160 38 C160 55 160 62 151 71 C130 82 126 98 151 108 C184 119 220 151 196 238 C176 306 107 311 120 392 C128 454 208 460 172 548";
 
 /** A floral, scroll-drawn path for the couple's milestones. */
-export default function OurStory({ imageSources }: { imageSources: Record<(typeof milestones)[number]["imageKey"], string> }) {
+export default function OurStory({ imageSources, content }: { imageSources: Record<(typeof milestones)[number]["imageKey"], string>; content: WeddingContent["story"] }) {
   const shouldReduceMotion = useReducedMotion();
   const reveal = shouldReduceMotion ? false : { opacity: 0, y: 20 };
   const visible = { opacity: 1, y: 0 };
@@ -31,7 +32,7 @@ export default function OurStory({ imageSources }: { imageSources: Record<(typeo
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       >
         <h2 id="our-story-heading" className="section-heading">
-          Our Story
+          {content.heading}
         </h2>
         <div className="divider-vine my-6" />
       </motion.div>
@@ -68,7 +69,7 @@ export default function OurStory({ imageSources }: { imageSources: Record<(typeo
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
           />
-          {milestones.map((milestone, index) => (
+          {milestones.filter((_, index) => content.items[index]?.show).map((milestone, index) => (
             <motion.circle
               key={milestone.title}
               cx={milestone.x}
@@ -86,9 +87,11 @@ export default function OurStory({ imageSources }: { imageSources: Record<(typeo
           ))}
         </svg>
 
-        {milestones.map((milestone, index) => (
+        {milestones.filter((_, index) => content.items[index]?.show).map((milestone, index) => {
+          const item = content.items[milestones.indexOf(milestone)]!;
+          return (
           <motion.div
-            key={milestone.title}
+            key={`${milestone.imageKey}-${item.title}`}
             className={`absolute w-[calc(50%-1.25rem)] ${milestone.side === "left" ? "text-right" : "text-left"} ${milestone.position} ${milestone.offset}`}
             style={{ top: `${(milestone.y / 590) * 100}%`, transform: "translateY(-50%)" }}
             initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
@@ -97,12 +100,12 @@ export default function OurStory({ imageSources }: { imageSources: Record<(typeo
             transition={{ duration: 0.6, delay: 0.55 + index * 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className={`absolute bottom-full h-24 w-24 sm:h-28 sm:w-28 ${milestone.title === "Hello" ? "-bottom-[10px] h-16 w-28 right-[10px] sm:h-20 sm:w-32" : milestone.title === "Proposal" ? "mb-2 right-[12px] overflow-hidden" : "mb-2 left-4"}`}>
-              <Image src={imageSources[milestone.imageKey]} alt={`${milestone.title} memory`} fill sizes="(max-width: 640px) 96px, 112px" className={`object-contain mix-blend-multiply ${milestone.title === "Proposal" ? "scale-110" : ""}`} />
+              <Image src={imageSources[milestone.imageKey]} alt={`${item.title} memory`} fill sizes="(max-width: 640px) 96px, 112px" className={`object-contain mix-blend-multiply ${milestone.title === "Proposal" ? "scale-110" : ""}`} />
             </div>
-            {milestone.title !== "Hello" && <h3 className="font-display text-xl text-ink-700 sm:text-2xl">{milestone.title}</h3>}
-            <p className="mt-1 font-script text-lg italic text-brass-dark sm:text-xl">{milestone.date}</p>
+            {item.title ? <h3 className="font-display text-xl text-ink-700 sm:text-2xl">{item.title}</h3> : null}
+            {item.date ? <p className="mt-1 font-script text-lg italic text-brass-dark sm:text-xl">{item.date}</p> : null}
           </motion.div>
-        ))}
+        ); })}
       </div>
     </section>
   );

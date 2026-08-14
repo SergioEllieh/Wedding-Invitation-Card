@@ -324,7 +324,7 @@ function ScratchCircle({
   );
 }
 
-export default function ScratchDate() {
+export default function ScratchDate({ weddingDate }: { weddingDate: string }) {
   const reducedMotion = useReducedMotion();
   const sectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -398,6 +398,13 @@ export default function ScratchDate() {
     };
   }, [allRevealed, isScrollLocked]);
 
+  const date = new Date(weddingDate);
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const year = String(date.getUTCFullYear());
+  const weekday = date.toLocaleDateString("en", { weekday: "long", timeZone: "UTC" });
+  const dateLabel = date.toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
   return (
     <div ref={sectionRef} className="relative mt-8 w-full max-w-3xl overflow-x-clip text-center">
       <AnimatePresence mode="wait">
@@ -413,19 +420,19 @@ export default function ScratchDate() {
 
             <div className="mt-6 flex items-center justify-center gap-[clamp(0.55rem,2.7vw,1.4rem)]">
               <ScratchCircle
-                value="17"
+                value={day}
                 ariaLabel="Scratch to reveal wedding day"
                 completed={revealed[0]}
                 onReveal={() => markRevealed(0)}
               />
               <ScratchCircle
-                value="07"
+                value={month}
                 ariaLabel="Scratch to reveal wedding month"
                 completed={revealed[1]}
                 onReveal={() => markRevealed(1)}
               />
               <ScratchCircle
-                value="2027"
+                value={year}
                 ariaLabel="Scratch to reveal wedding year"
                 completed={revealed[2]}
                 onReveal={() => markRevealed(2)}
@@ -455,13 +462,13 @@ export default function ScratchDate() {
             <div className="flex items-center gap-4" aria-hidden>
               <div className="h-px flex-1 bg-gradient-to-r from-transparent via-brass-dark/70 to-brass-dark/20" />
               <span className="font-script text-4xl italic tracking-[0.12em] text-brass-dark sm:text-5xl">
-                Saturday
+                {weekday}
               </span>
               <div className="h-px flex-1 bg-gradient-to-l from-transparent via-brass-dark/70 to-brass-dark/20" />
             </div>
 
             <p className="mt-5 font-display text-[clamp(2rem,7.4vw,3.35rem)] font-normal uppercase tracking-[0.12em] text-brass-dark">
-              17 July 2027
+              {dateLabel}
             </p>
           </motion.div>
         )}

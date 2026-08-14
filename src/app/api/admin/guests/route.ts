@@ -8,7 +8,6 @@ const createGuestSchema = z.object({
   display_name: z.string().min(1).max(200),
   guest_name: z.string().max(120).nullable().optional(),
   family_name: z.string().max(120).nullable().optional(),
-  phone: z.string().max(50).nullable().optional(),
   invitation_message: z.string().max(1000).nullable().optional(),
   max_guests: z.number().int().min(1).max(50).default(1),
   invited_by: z.enum(["bride", "groom"]),
@@ -22,7 +21,6 @@ type AdminGuest = {
   guest_name: string | null;
   family_name: string | null;
   display_name: string;
-  phone: string | null;
   max_guests: number;
   invited_by: "bride" | "groom";
 };
@@ -80,7 +78,7 @@ export async function GET() {
   const supabase = createServiceClient();
   const { data: guests, error: guestsError } = await supabase
     .from("guests")
-    .select("id, wedding_id, invite_slug, guest_name, family_name, display_name, phone, max_guests, invited_by")
+    .select("id, wedding_id, invite_slug, guest_name, family_name, display_name, max_guests, invited_by")
     .order("display_name")
     .returns<AdminGuest[]>();
 
@@ -227,7 +225,6 @@ export async function POST(request: NextRequest) {
     display_name,
     guest_name,
     family_name,
-    phone,
     invitation_message,
     max_guests,
     invited_by,
@@ -255,7 +252,6 @@ export async function POST(request: NextRequest) {
         display_name,
         guest_name: guest_name ?? null,
         family_name: family_name ?? null,
-        phone: phone ?? null,
         invitation_message: invitation_message ?? null,
         max_guests,
         invited_by,

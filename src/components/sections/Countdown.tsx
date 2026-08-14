@@ -3,22 +3,19 @@
 import SectionReveal from "@/components/ui/SectionReveal";
 import { useCountdown } from "@/hooks/useCountdown";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
+import type { WeddingContent } from "@/lib/weddingContent";
 
-export default function Countdown({ weddingDate }: { weddingDate: string }) {
-  const t = useTranslations();
+export default function Countdown({ weddingDate, content }: { weddingDate: string; content: WeddingContent["countdown"] }) {
   const { days, hours, minutes, seconds, isPast } = useCountdown(weddingDate);
 
   const units = [
-    { value: days, label: t("countdown.days") },
-    { value: hours, label: t("countdown.hours") },
-    { value: minutes, label: t("countdown.minutes") },
-    { value: seconds, label: t("countdown.seconds") },
+    { value: days, label: content.days }, { value: hours, label: content.hours }, { value: minutes, label: content.minutes }, { value: seconds, label: content.seconds },
   ];
   
   return (
     <section className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-2xl">
-        <h2 className="section-heading">{t("countdown.heading")}</h2>
+        {content.heading ? <h2 className="section-heading">{content.heading}</h2> : null}
         <div className="divider-vine my-6" />
         {isPast ? (
           <p className="font-script text-3xl italic text-brass-dark">&mdash;</p>
@@ -40,7 +37,7 @@ export default function Countdown({ weddingDate }: { weddingDate: string }) {
               ))}
             </div>
             <p className="mt-6 font-script text-2xl italic text-brass-dark sm:text-3xl">
-              Until Our Wedding Day
+              {content.subtitle}
             </p>
           </>
         )}

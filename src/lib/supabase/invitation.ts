@@ -8,7 +8,9 @@ import type {
   Rsvp,
   WeddingEvent,
   WebsiteImage,
+  WeddingContentRow,
 } from "@/lib/types";
+import { mergeWeddingContent, type WeddingContent } from "@/lib/weddingContent";
 
 const PUBLIC_GUEST_COLUMNS =
   "id, invite_slug, guest_name, family_name, display_name, invitation_message, max_guests, invited_by, created_at";
@@ -21,6 +23,7 @@ export interface InvitationData {
   couple: CoupleSettings;
   gallery: GalleryImage[];
   images: WebsiteImage[];
+  content: WeddingContent;
 }
 
 export async function getInvitedGuests(guest: Guest): Promise<InvitedGuest[]> {
@@ -79,6 +82,12 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
 
   if (!couple) return null;
 
+  const { data: contentRow } = await supabase
+    .from("wedding_content")
+    .select("couple_settings_id, content")
+    .eq("couple_settings_id", couple.id)
+    .maybeSingle<WeddingContentRow>();
+
   return {
     guest,
     invitedGuests,
@@ -87,5 +96,6 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
     couple,
     gallery: gallery ?? [],
     images: images ?? [],
+    content: mergeWeddingContent(couple, contentRow?.content),
   };
 }

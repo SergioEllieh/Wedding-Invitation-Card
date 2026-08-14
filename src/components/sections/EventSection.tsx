@@ -5,25 +5,28 @@ import MapButton from "@/components/ui/MapButton";
 import { Castle, Church, Clock3, MapPin } from "lucide-react";
 import { useTranslations, useLocale } from "@/lib/i18n/I18nProvider";
 import type { WeddingEvent } from "@/lib/types";
+import type { WeddingContent } from "@/lib/weddingContent";
 
 /** Ceremony + reception shown side by side, each in its own gold-bordered card. */
 export default function EventSection({
   ceremony,
   reception,
+  content,
 }: {
   ceremony: WeddingEvent | undefined;
   reception: WeddingEvent | undefined;
+  content: WeddingContent["location"];
 }) {
   if (!ceremony && !reception) return null;
 
   return (
     <section className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-4xl">
-        <h2 className="section-heading !text-ink-700">Location</h2>
+        {content.heading ? <h2 className="section-heading !text-ink-700">{content.heading}</h2> : null}
         <div className="divider-vine my-6" />
         <div className="grid gap-8 md:grid-cols-2">
-          {ceremony && <EventCard event={ceremony} eyebrowKey="ceremony.eyebrow" />}
-          {reception && <EventCard event={reception} eyebrowKey="reception.eyebrow" />}
+          {ceremony && <EventCard event={ceremony} label={content.ceremonyLabel} content={content} />}
+          {reception && <EventCard event={reception} label={content.receptionLabel} content={content} />}
         </div>
       </SectionReveal>
     </section>
@@ -32,14 +35,15 @@ export default function EventSection({
 
 function EventCard({
   event,
-  eyebrowKey,
+  label,
+  content,
 }: {
   event: WeddingEvent;
-  eyebrowKey: "ceremony.eyebrow" | "reception.eyebrow";
+  label: string;
+  content: WeddingContent["location"];
 }) {
-  const t = useTranslations();
   const locale = useLocale();
-  const isCeremony = eyebrowKey === "ceremony.eyebrow";
+  const isCeremony = event.kind === "ceremony";
   const EventIcon = isCeremony ? Church : Castle;
   const startsAt = new Date(event.starts_at);
 
@@ -59,7 +63,7 @@ function EventCard({
       <span className="absolute -top-6 left-1/2 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full border-2 border-brass bg-paper text-brass-dark">
         <EventIcon size={23} strokeWidth={1.4} aria-hidden />
       </span>
-      <p className="eyebrow text-brass-light">{t(eyebrowKey)}</p>
+      {label ? <p className="eyebrow text-brass-light">{label}</p> : null}
       <h2 className="section-heading mt-3 text-2xl !text-ink-700 md:text-3xl">{event.venue_name}</h2>
       <div className="divider-vine my-6" />
       <p className="font-body text-base">{dateLabel}</p>
@@ -69,11 +73,9 @@ function EventCard({
       </p>
       <p className="mt-4 flex items-center justify-center gap-2 font-body text-sm opacity-70">
         <MapPin size={16} strokeWidth={1.7} aria-hidden />
-        {t("location.addressLabel")}: {event.address.replace(/\bAalein\b/gi, "Aaklein")}
+        {content.addressLabel}: {event.address.replace(/\bAalein\b/gi, "Aaklein")}
       </p>
-      <div className="mt-8">
-        <MapButton href={event.maps_url} label={t(isCeremony ? "ceremony.openInMaps" : "reception.openInMaps")} />
-      </div>
+      {event.maps_url && content.mapLabel ? <div className="mt-8"><MapButton href={event.maps_url} label={content.mapLabel} /></div> : null}
     </div>
   );
 }

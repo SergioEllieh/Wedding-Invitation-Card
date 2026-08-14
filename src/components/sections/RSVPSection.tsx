@@ -4,15 +4,18 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import SectionReveal from "@/components/ui/SectionReveal";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { Guest, InvitedGuest, Rsvp, RsvpStatus } from "@/lib/types";
+import type { WeddingContent } from "@/lib/weddingContent";
 
 export default function RSVPSection({
   guest,
   invitedGuests,
   initialRsvp,
+  content,
 }: {
   guest: Guest;
   invitedGuests: InvitedGuest[];
   initialRsvp: Rsvp | null;
+  content: WeddingContent["rsvp"];
 }) {
   const [rsvp, setRsvp] = useState<Rsvp | null>(initialRsvp);
   const [isEditing, setIsEditing] = useState(!initialRsvp);
@@ -24,6 +27,7 @@ export default function RSVPSection({
       <ConfirmationView
         rsvp={rsvp!}
         onEdit={() => setIsEditing(true)}
+        content={content}
       />
     );
   }
@@ -37,27 +41,28 @@ export default function RSVPSection({
         setRsvp(saved);
         setIsEditing(false);
       }}
+      content={content}
     />
   );
 }
 
-function ConfirmationView({ rsvp, onEdit }: { rsvp: Rsvp; onEdit: () => void }) {
+function ConfirmationView({ rsvp, onEdit, content }: { rsvp: Rsvp; onEdit: () => void; content: WeddingContent["rsvp"] }) {
   const t = useTranslations();
   return (
     <section id="rsvp" className="px-6 py-24 text-center">
       <SectionReveal className="mx-auto max-w-lg">
-        <p className="eyebrow">{t("rsvp.eyebrow")}</p>
-        <h2 className="section-heading mt-3">{t("rsvp.confirmationTitle")}</h2>
+        {content.eyebrow ? <p className="eyebrow">{content.eyebrow}</p> : null}
+        {content.confirmationTitle ? <h2 className="section-heading mt-3">{content.confirmationTitle}</h2> : null}
         <div className="divider-vine my-6" />
         <p className="font-body text-base text-ink-500">
-          {rsvp.status === "yes" ? t("rsvp.confirmationYes") : t("rsvp.confirmationNo")}
+          {rsvp.status === "yes" ? content.confirmationYes : content.confirmationNo}
         </p>
         <button
           type="button"
           onClick={onEdit}
           className="mt-8 text-sm font-medium text-brass-dark underline underline-offset-4"
         >
-          {t("rsvp.editCta")}
+          {content.editCta}
         </button>
       </SectionReveal>
     </section>
@@ -69,11 +74,13 @@ function RsvpForm({
   invitedGuests,
   initialRsvp,
   onSaved,
+  content,
 }: {
   guest: Guest;
   invitedGuests: InvitedGuest[];
   initialRsvp: Rsvp | null;
   onSaved: (rsvp: Rsvp) => void;
+  content: WeddingContent["rsvp"];
 }) {
   const t = useTranslations();
   const [status, setStatus] = useState<RsvpStatus>(initialRsvp?.status ?? "pending");
@@ -155,17 +162,17 @@ function RsvpForm({
   return (
     <section id="rsvp" className="px-6 py-24">
       <SectionReveal className="mx-auto max-w-lg text-center">
-        <p className="eyebrow">{t("rsvp.eyebrow")}</p>
-        <h2 className="section-heading mt-3">{t("rsvp.heading")}</h2>
+        {content.eyebrow ? <p className="eyebrow">{content.eyebrow}</p> : null}
+        {content.heading ? <h2 className="section-heading mt-3">{content.heading}</h2> : null}
         <div className="divider-vine my-6" />
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6 text-start">
           <div className="flex justify-center gap-4">
             <ChoiceButton active={status === "yes"} onClick={() => selectStatus("yes")}>
-              {t("rsvp.yes")}
+              {content.yes}
             </ChoiceButton>
             <ChoiceButton active={status === "no"} onClick={() => selectStatus("no")}>
-              {t("rsvp.no")}
+              {content.no}
             </ChoiceButton>
           </div>
 
@@ -173,7 +180,7 @@ function RsvpForm({
             <div className="space-y-6">
               <div>
                 <span className="mb-2 block text-xs uppercase tracking-widest2 text-brass-dark">
-                  {t("rsvp.guestCountLabel")}
+                  {content.guestCountLabel}
                 </span>
                 <p className="rounded-lg border border-brass/40 bg-white px-4 py-3 font-body text-ink-500">
                   {t("rsvp.attendingCount").replace("{count}", String(selectedGuestIds.length))}
@@ -182,7 +189,7 @@ function RsvpForm({
 
               <div>
                 <span className="mb-2 block text-xs uppercase tracking-widest2 text-brass-dark">
-                  {t("rsvp.attendeesLabel")}
+                  {content.attendeesLabel}
                 </span>
                 <ul className="overflow-hidden rounded-lg border border-brass/40 bg-white">
                   {invitedGuests.map((invitedGuest) => {
@@ -208,7 +215,7 @@ function RsvpForm({
 
           <label className="block">
             <span className="mb-2 block text-xs uppercase tracking-widest2 text-brass-dark">
-              {t("rsvp.messageLabel")}
+              {content.messageLabel}
             </span>
             <textarea
               value={message}
@@ -225,7 +232,7 @@ function RsvpForm({
             disabled={status === "pending" || isSubmitting}
             className="w-full rounded-full bg-brass px-6 py-4 text-sm uppercase tracking-widest2 text-ink-900 transition disabled:opacity-40"
           >
-            {isSubmitting ? "…" : initialRsvp ? t("rsvp.update") : t("rsvp.submit")}
+            {isSubmitting ? "…" : initialRsvp ? content.update : content.submit}
           </button>
         </form>
       </SectionReveal>

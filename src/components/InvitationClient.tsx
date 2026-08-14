@@ -14,6 +14,7 @@ import ThankYou from "@/components/sections/ThankYou";
 import { websiteImageSlotByKey, type WebsiteImageSlotKey } from "@/lib/imageSlots";
 import { storagePublicUrl } from "@/lib/supabase/storage";
 import type { CoupleSettings, GalleryImage, Guest, InvitedGuest, Rsvp, WebsiteImage, WeddingEvent } from "@/lib/types";
+import type { WeddingContent } from "@/lib/weddingContent";
 
 interface Props {
   guest: Guest;
@@ -23,6 +24,7 @@ interface Props {
   couple: CoupleSettings;
   gallery: GalleryImage[];
   images: WebsiteImage[];
+  content: WeddingContent;
 }
 
 /**
@@ -31,7 +33,7 @@ interface Props {
  * after that is reached purely by scrolling, never by a "Next" button.
  * Shared by both /[locale]/[slug] and the canonical /invite/[slug] route.
  */
-export default function InvitationClient({ guest, invitedGuests, rsvp, events, couple, gallery, images }: Props) {
+export default function InvitationClient({ guest, invitedGuests, rsvp, events, couple, gallery, images, content }: Props) {
   const [isOpened, setIsOpened] = useState(false);
 
   const ceremony = events.find((e) => e.kind === "ceremony");
@@ -58,20 +60,16 @@ export default function InvitationClient({ guest, invitedGuests, rsvp, events, c
 
           {isOpened && (
             <div className="invite-content-layer">
-              <CoupleSection couple={couple} inviteSlug={guest.invite_slug} photoSrc={couplePhotoSrc} />
+              <CoupleSection couple={couple} content={content} inviteSlug={guest.invite_slug} photoSrc={couplePhotoSrc} />
               <DecorativeImageSeparator {...separatorImages.dateToCountdown} />
-              <Countdown weddingDate={couple.wedding_date} />
-              <DecorativeImageSeparator {...separatorImages.countdownToLocation} />
-              <OurStory imageSources={{ hello: imageSrc("story_hello")!, firstDate: imageSrc("story_first_date")!, proposal: imageSrc("story_proposal")!, engagement: imageSrc("story_engagement")! }} />
-              <DecorativeImageSeparator {...separatorImages.storyToLocation} />
-              <EventSection ceremony={ceremony} reception={reception} />
-              <DecorativeImageSeparator {...separatorImages.locationToGift} />
-              <GiftSection guest={guest} couple={couple} />
-              <DecorativeImageSeparator {...separatorImages.giftToRsvp} />
-              <RSVPSection guest={guest} invitedGuests={invitedGuests} initialRsvp={rsvp} />
+              {content.countdown.show ? <><Countdown weddingDate={couple.wedding_date} content={content.countdown} /><DecorativeImageSeparator {...separatorImages.countdownToLocation} /></> : null}
+              {content.story.show ? <><OurStory content={content.story} imageSources={{ hello: imageSrc("story_hello")!, firstDate: imageSrc("story_first_date")!, proposal: imageSrc("story_proposal")!, engagement: imageSrc("story_engagement")! }} /><DecorativeImageSeparator {...separatorImages.storyToLocation} /></> : null}
+              {content.location.show ? <><EventSection content={content.location} ceremony={content.location.showCeremony ? ceremony : undefined} reception={content.location.showReception ? reception : undefined} /><DecorativeImageSeparator {...separatorImages.locationToGift} /></> : null}
+              {content.gifts.show ? <><GiftSection guest={guest} couple={couple} content={content.gifts} /><DecorativeImageSeparator {...separatorImages.giftToRsvp} /></> : null}
+              {content.rsvp.show ? <RSVPSection content={content.rsvp} guest={guest} invitedGuests={invitedGuests} initialRsvp={rsvp} /> : null}
               <Gallery images={gallery} />
               <DecorativeImageSeparator {...separatorImages.rsvpToFooter} />
-              <ThankYou couple={couple} />
+              {content.footer.show ? <ThankYou couple={couple} content={content.footer} /> : null}
             </div>
           )}
         </div>

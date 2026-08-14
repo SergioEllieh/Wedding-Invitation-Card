@@ -9,7 +9,6 @@ const updateGuestSchema = z
     display_name: z.string().min(1).max(200).optional(),
     guest_name: z.string().max(120).nullable().optional(),
     family_name: z.string().max(120).nullable().optional(),
-    phone: z.string().max(50).nullable().optional(),
     invitation_message: z.string().max(1000).nullable().optional(),
     max_guests: z.number().int().min(1).max(50).optional(),
     invited_by: z.enum(["bride", "groom"]).optional(),

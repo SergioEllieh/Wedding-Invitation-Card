@@ -5,6 +5,7 @@ import SectionReveal from "@/components/ui/SectionReveal";
 import ScratchDate from "@/components/sections/ScratchDate";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { CoupleSettings } from "@/lib/types";
+import type { WeddingContent } from "@/lib/weddingContent";
 
 function titleCase(value: string) {
   return value.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase());
@@ -25,36 +26,34 @@ export default function CoupleSection({
   couple,
   inviteSlug,
   photoSrc,
+  content,
 }: {
   couple: CoupleSettings;
   inviteSlug: string;
   photoSrc: string | null;
+  content: WeddingContent;
 }) {
-  const t = useTranslations();
   const invitationName = formatSlugName(inviteSlug);
 
   return (
     <section className="px-6 py-24 text-center text-ink-700">
       <SectionReveal className="mx-auto flex max-w-2xl flex-col items-center">
-        <p
+        {content.verse.show ? <p
           dir="rtl"
           lang="ar"
           className="mb-8 max-w-sm font-script text-lg italic leading-relaxed text-ink-700 sm:max-w-md sm:text-xl"
         >
-          «إِذاً لَيْسَا بَعْدُ اثْنَيْنِ بَلْ جَسَدٌ وَاحِدٌ.
-          <br />
-          فَالَّذِي جَمَعَهُ اللَّهُ لاَ يُفَرِّقُهُ إِنْسَانٌ»
-          <br />
-          — متى ١٩:٦
-        </p>
+          {content.verse.text.split("\n").map((line) => <span key={line}>{line}<br /></span>)}
+          — {content.verse.reference}
+        </p> : null}
 
-        <p className="eyebrow !text-ink-700">{t("couple.eyebrow")}</p>
+        {content.invitation.eyebrow ? <p className="eyebrow !text-ink-700">{content.invitation.eyebrow}</p> : null}
 
         {photoSrc && (
           <div className="relative mt-8 aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[2rem] border border-brass/30">
             <Image
               src={photoSrc}
-              alt={`${couple.groom_name} & ${couple.bride_name}`}
+              alt={`${content.invitation.groomName} & ${content.invitation.brideName}`}
               fill
               className="object-cover"
               sizes="(max-width: 768px) 100vw, 480px"
@@ -64,35 +63,29 @@ export default function CoupleSection({
 
         <div className="mt-10 grid w-full grid-cols-2 gap-6 text-center">
           <div>
-            <p className="font-body text-base sm:text-lg">{t("couple.groomParents")}</p>
-            <p className="mt-1 font-body text-sm uppercase tracking-widest2 text-ink-500/70">
-              {t("couple.groomFamilyName")}
-            </p>
+            {content.invitation.groomParents ? <p className="font-body text-base sm:text-lg">{content.invitation.groomParents}</p> : null}
+            {content.invitation.groomFamilyName ? <p className="mt-1 font-body text-sm uppercase tracking-widest2 text-ink-500/70">{content.invitation.groomFamilyName}</p> : null}
           </div>
           <div>
-            <p className="font-body text-base sm:text-lg">{t("couple.brideParents")}</p>
-            <p className="mt-1 font-body text-sm uppercase tracking-widest2 text-ink-500/70">
-              {t("couple.brideFamilyName")}
-            </p>
+            {content.invitation.brideParents ? <p className="font-body text-base sm:text-lg">{content.invitation.brideParents}</p> : null}
+            {content.invitation.brideFamilyName ? <p className="mt-1 font-body text-sm uppercase tracking-widest2 text-ink-500/70">{content.invitation.brideFamilyName}</p> : null}
           </div>
         </div>
 
         <h2 className="mt-10 flex flex-wrap items-center justify-center gap-3 font-display text-4xl italic text-brass-dark sm:text-5xl">
-          <span>{couple.groom_name}</span>
+          <span>{content.invitation.groomName}</span>
           <span className="text-2xl not-italic text-ink-500/60 sm:text-3xl">&amp;</span>
-          <span>{couple.bride_name}</span>
+          <span>{content.invitation.brideName}</span>
         </h2>
 
         <div className="mt-8 flex max-w-xl flex-col items-center font-body leading-relaxed !text-ink-700">
-          <p className="text-base sm:text-lg">joyfully invite you</p>
+          {content.invitation.inviteLine ? <p className="text-base sm:text-lg">{content.invitation.inviteLine}</p> : null}
           <p className="mt-5 max-w-full text-center font-display text-2xl italic !text-ink-700 sm:text-3xl">
             {invitationName}
           </p>
-          <p className="mt-5 text-base sm:text-lg">to celebrate their wedding celebration</p>
+          {content.invitation.celebrationLine ? <p className="mt-5 text-base sm:text-lg">{content.invitation.celebrationLine}</p> : null}
         </div>
-        <p className="mt-4 text-center font-display text-sm tracking-[0.3em] text-brass-dark">ON</p>
-
-        <ScratchDate />
+        {content.invitation.showDate ? <><p className="mt-4 text-center font-display text-sm tracking-[0.3em] text-brass-dark">{content.invitation.dateLabel}</p><ScratchDate weddingDate={couple.wedding_date} /></> : null}
       </SectionReveal>
     </section>
   );

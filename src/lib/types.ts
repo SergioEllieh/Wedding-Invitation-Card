@@ -59,6 +59,11 @@ export interface WebsiteImage {
   updated_at: string;
 }
 
+export interface WeddingContentRow {
+  couple_settings_id: string;
+  content: unknown;
+}
+
 export interface CoupleSettings {
   id: string;
   bride_name: string;
