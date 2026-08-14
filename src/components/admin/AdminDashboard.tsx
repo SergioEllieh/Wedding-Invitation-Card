@@ -4,13 +4,16 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Cropper, { type Area } from "react-easy-crop";
-import { Copy, Download, ImageIcon, MessageCircle, Music2, Pencil, Plus, RotateCcw, RotateCw, Save, Settings2, Trash2, Users, ZoomIn, ZoomOut } from "lucide-react";
+import { Copy, Download, GripVertical, ImageIcon, MessageCircle, Music2, Pencil, Plus, RotateCcw, RotateCw, Save, Settings2, Trash2, Users, ZoomIn, ZoomOut } from "lucide-react";
+import { Reorder, useDragControls } from "motion/react";
 
 import { createClient } from "@/lib/supabase/client";
 import { cropImageToWebp } from "@/lib/cropImage";
 import { storagePublicUrl } from "@/lib/supabase/storage";
-import { websiteImageSlots, type WebsiteImageSlotKey } from "@/lib/imageSlots";
+import { websiteImageSlotByKey, websiteImageSlots, type WebsiteImageSlotKey } from "@/lib/imageSlots";
+import type { WeddingEvent } from "@/lib/types";
 import type { WeddingContent } from "@/lib/weddingContent";
+import OurStory, { type StoryElement, type StoryElementSelection } from "@/components/sections/OurStory";
 
 type RsvpStatus = "yes" | "no" | "pending";
 type Filter = "all" | RsvpStatus;
@@ -70,6 +73,57 @@ type ManagedImage = {
 	updated_at: string;
 	url: string;
 };
+
+type EditableImageSlot = Omit<Pick<(typeof websiteImageSlots)[number], "key" | "label" | "fallbackSrc" | "cropAspect" | "outputWidth">, "key"> & { key: string };
+type DynamicStoryImage = {
+	storyId: string;
+	label: string;
+	url: string;
+};
+
+type StoryImageEntry =
+	| { kind: "built-in"; storyId: string; slot: (typeof websiteImageSlots)[number] }
+	| { kind: "dynamic"; story: DynamicStoryImage };
+
+type StoryImageSources = {
+	hello: string;
+	firstDate: string;
+	proposal: string;
+	engagement: string;
+};
+
+function storyImageSources(images: ManagedImage[]): StoryImageSources {
+	const imageUrls = new Map(images.map((image) => [image.key, image.url]));
+	return {
+		hello: imageUrls.get("story_hello") ?? websiteImageSlotByKey.story_hello.fallbackSrc!,
+		firstDate: imageUrls.get("story_first_date") ?? websiteImageSlotByKey.story_first_date.fallbackSrc!,
+		proposal: imageUrls.get("story_proposal") ?? websiteImageSlotByKey.story_proposal.fallbackSrc!,
+		engagement: imageUrls.get("story_engagement") ?? websiteImageSlotByKey.story_engagement.fallbackSrc!,
+	};
+}
+
+const storyImageSlotByImageKey = {
+	hello: websiteImageSlotByKey.story_hello,
+	firstDate: websiteImageSlotByKey.story_first_date,
+	proposal: websiteImageSlotByKey.story_proposal,
+	engagement: websiteImageSlotByKey.story_engagement,
+} as const;
+
+function storyImageEntries(story: WeddingContent["story"] | null): StoryImageEntry[] {
+	const entries: StoryImageEntry[] = [];
+	for (const [index, item] of (story?.items ?? []).entries()) {
+		const storyId = item.id;
+		if (!storyId) continue;
+		const label = item.title.trim() || `Story ${index + 1}`;
+		if (item.imagePath) {
+			entries.push({ kind: "dynamic", story: { storyId, label, url: storagePublicUrl(item.imageBucket ?? "wedding-images", item.imagePath) } });
+			continue;
+		}
+		const slot = item.imageKey ? storyImageSlotByImageKey[item.imageKey] : undefined;
+		if (slot) entries.push({ kind: "built-in", storyId, slot });
+	}
+	return entries;
+}
 
 const emptyOverview: Overview = {
 	totalInvited: 0,
@@ -397,17 +451,22 @@ function EditGuestForm({ entry, onClose, onSaved, onError }: { entry: GuestEntry
 
 function ImageManager({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
 	const [images, setImages] = useState<ManagedImage[]>([]);
+	const [story, setStory] = useState<WeddingContent["story"] | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
 	const [editingSlot, setEditingSlot] = useState<(typeof websiteImageSlots)[number] | null>(null);
 	const [editingImage, setEditingImage] = useState<ManagedImage | undefined>();
+	const [editingStoryImage, setEditingStoryImage] = useState<DynamicStoryImage | null>(null);
 
 	async function loadImages() {
 		try {
-			const response = await fetch("/api/admin/images", { cache: "no-store" });
+			const [response, contentResponse] = await Promise.all([fetch("/api/admin/images", { cache: "no-store" }), fetch("/api/admin/settings/content", { cache: "no-store" })]);
 			const body = await response.json().catch(() => null) as { images?: ManagedImage[]; error?: string } | null;
+			const contentBody = await contentResponse.json().catch(() => null) as { content?: WeddingContent; error?: string } | null;
 			if (!response.ok) throw new Error(body?.error ?? "Unable to load image settings.");
+			if (!contentResponse.ok || !contentBody?.content) throw new Error(contentBody?.error ?? "Unable to load story images.");
 			setImages(body?.images ?? []);
+			setStory(contentBody.content.story);
 		} catch (loadError) {
 			setError(loadError instanceof Error ? loadError.message : "Unable to load image settings.");
 		} finally {
@@ -420,9 +479,10 @@ function ImageManager({ onClose, onSaved }: { onClose: () => void; onSaved: (mes
 		return () => window.clearTimeout(loadTimer);
 	}, []);
 	const configured = new Map(images.map((image) => [image.key, image]));
-	const groups = [...new Set(websiteImageSlots.map((slot) => slot.group))];
+	const groups = [...new Set(websiteImageSlots.map((slot) => slot.group).filter((group) => group !== "Our Story"))];
+	const storyEntries = storyImageEntries(story);
 
-	return <><Modal title="Edit Images" onClose={onClose}><div className="space-y-7"><p className="text-sm text-[#62594f]">Choose an image, review its preview, then save it to make the replacement live.</p>{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}{loading ? <p className="text-sm text-[#74675a]">Loading images...</p> : groups.map((group) => <section key={group}><h3 className="border-b border-[#dfd3ba] pb-2 font-display text-xl text-[#3d342d]">{group}</h3><div className="mt-3 grid gap-3">{websiteImageSlots.filter((slot) => slot.group === group).map((slot) => <ImageSlotEditor key={slot.key} slot={slot} image={configured.get(slot.key)} onEdit={() => { setEditingSlot(slot); setEditingImage(configured.get(slot.key)); }} onChanged={async (message) => { setError(""); await loadImages(); onSaved(message); }} onError={setError} />)}</div></section>)}</div></Modal>{editingSlot ? <ImageEditor slot={editingSlot} image={editingImage} onClose={() => { setEditingSlot(null); setEditingImage(undefined); }} onSaved={async (message) => { await loadImages(); onSaved(message); setEditingSlot(null); setEditingImage(undefined); }} /> : null}</>;
+	return <><Modal title="Edit Images" onClose={onClose}><div className="space-y-7"><p className="text-sm text-[#62594f]">Choose an image, review its preview, then save it to make the replacement live.</p>{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}{loading ? <p className="text-sm text-[#74675a]">Loading images...</p> : <><section><h3 className="border-b border-[#dfd3ba] pb-2 font-display text-xl text-[#3d342d]">Our Story</h3><div className="mt-3 grid gap-3">{storyEntries.map((entry) => entry.kind === "built-in" ? <ImageSlotEditor key={entry.storyId} slot={entry.slot} image={configured.get(entry.slot.key)} onEdit={() => { setEditingSlot(entry.slot); setEditingImage(configured.get(entry.slot.key)); }} onChanged={async (message) => { setError(""); await loadImages(); onSaved(message); }} onError={setError} /> : <DynamicStoryImageEditor key={entry.story.storyId} story={entry.story} onEdit={() => setEditingStoryImage(entry.story)} onChanged={async (message) => { setError(""); await loadImages(); onSaved(message); }} onError={setError} />)}</div></section>{groups.map((group) => <section key={group}><h3 className="border-b border-[#dfd3ba] pb-2 font-display text-xl text-[#3d342d]">{group}</h3><div className="mt-3 grid gap-3">{websiteImageSlots.filter((slot) => slot.group === group).map((slot) => <ImageSlotEditor key={slot.key} slot={slot} image={configured.get(slot.key)} onEdit={() => { setEditingSlot(slot); setEditingImage(configured.get(slot.key)); }} onChanged={async (message) => { setError(""); await loadImages(); onSaved(message); }} onError={setError} />)}</div></section>)}</>}</div></Modal>{editingSlot ? <ImageEditor slot={editingSlot} image={editingImage} onClose={() => { setEditingSlot(null); setEditingImage(undefined); }} onSaved={async (message) => { await loadImages(); onSaved(message); setEditingSlot(null); setEditingImage(undefined); }} /> : null}{editingStoryImage ? <ImageEditor slot={{ key: `story-${editingStoryImage.storyId}`, label: editingStoryImage.label, fallbackSrc: null, cropAspect: 1, outputWidth: 1120 }} storyId={editingStoryImage.storyId} sourceOverride={editingStoryImage.url} onClose={() => setEditingStoryImage(null)} onSaved={async (message) => { await loadImages(); onSaved(message); setEditingStoryImage(null); }} /> : null}</>;
 }
 
 function ImageSlotEditor({ slot, image, onEdit, onChanged, onError }: { slot: (typeof websiteImageSlots)[number]; image?: ManagedImage; onEdit: () => void; onChanged: (message: string) => Promise<void>; onError: (message: string) => void }) {
@@ -485,8 +545,36 @@ function ImageSlotEditor({ slot, image, onEdit, onChanged, onError }: { slot: (t
 	return <div className="flex flex-col gap-3 border border-[#dfd3ba] p-3 sm:flex-row sm:items-center"><div className="relative h-20 w-28 shrink-0 overflow-hidden border border-[#d7c39f] bg-[#f2e8d5]">{previewUrl || currentUrl ? <Image src={previewUrl ?? currentUrl ?? ""} alt="" fill unoptimized sizes="112px" className="object-cover" /> : <span className="grid h-full place-items-center text-xs text-[#74675a]">No image</span>}</div><div className="min-w-0 flex-1"><p className="font-medium text-[#3d342d]">{slot.label}</p><p className="mt-0.5 truncate text-xs text-[#74675a]">{selectedFile?.name ?? image?.original_filename ?? "Original website image"}</p><input id={`image-${slot.key}`} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={chooseFile} className="sr-only" /><div className="mt-2 flex flex-wrap gap-2"><label htmlFor={`image-${slot.key}`} className="cursor-pointer rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">Replace image</label><button type="button" onClick={onEdit} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5] disabled:opacity-60"><Pencil size={14} /> Edit image</button>{selectedFile ? <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#d4af37] px-3 py-1.5 text-sm font-semibold text-[#2e261f] disabled:opacity-60">{saving ? "Saving..." : "Save replacement"}</button> : null}{image ? <button type="button" onClick={reset} disabled={saving} className="rounded-lg border border-[#dcaaa0] px-3 py-1.5 text-sm font-semibold text-[#874336] hover:bg-[#f9e4df] disabled:opacity-60">Reset to original</button> : null}</div></div></div>;
 }
 
-function ImageEditor({ slot, image, onClose, onSaved }: { slot: (typeof websiteImageSlots)[number]; image?: ManagedImage; onClose: () => void; onSaved: (message: string) => Promise<void> }) {
-	const source = image?.url ?? slot.fallbackSrc!;
+function DynamicStoryImageEditor({ story, onEdit, onChanged, onError }: { story: DynamicStoryImage; onEdit: () => void; onChanged: (message: string) => Promise<void>; onError: (message: string) => void }) {
+	const [selectedFile, setSelectedFile] = useState<File | null>(null);
+	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+	const [saving, setSaving] = useState(false);
+
+	useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+	function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0] ?? null;
+		onError("");
+		if (!file) return;
+		if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) { onError("Choose a valid JPG, PNG, or WebP image smaller than 10 MB."); event.target.value = ""; return; }
+		setSelectedFile(file);
+		setPreviewUrl(URL.createObjectURL(file));
+	}
+	async function save() {
+		if (!selectedFile) return;
+		setSaving(true); onError("");
+		try {
+			const form = new FormData(); form.set("storyId", story.storyId); form.set("image", selectedFile);
+			const response = await fetch("/api/admin/story-images", { method: "POST", body: form });
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to save story image.");
+			setSelectedFile(null); setPreviewUrl(null); await onChanged(`${story.label} saved.`);
+		} catch (saveError) { onError(saveError instanceof Error ? saveError.message : "Unable to save story image."); } finally { setSaving(false); }
+	}
+	return <div className="flex flex-col gap-3 border border-[#dfd3ba] p-3 sm:flex-row sm:items-center"><div className="relative h-20 w-28 shrink-0 overflow-hidden border border-[#d7c39f] bg-[#f2e8d5]"><Image src={previewUrl ?? story.url} alt="" fill unoptimized sizes="112px" className="object-cover" /></div><div className="min-w-0 flex-1"><p className="font-medium text-[#3d342d]">{story.label}</p><p className="mt-0.5 truncate text-xs text-[#74675a]">{selectedFile?.name ?? "Custom story image"}</p><input id={`story-image-${story.storyId}`} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={chooseFile} className="sr-only" /><div className="mt-2 flex flex-wrap gap-2"><label htmlFor={`story-image-${story.storyId}`} className="cursor-pointer rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">Replace image</label><button type="button" onClick={onEdit} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5] disabled:opacity-60"><Pencil size={14} />Edit image</button>{selectedFile ? <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#d4af37] px-3 py-1.5 text-sm font-semibold text-[#2e261f] disabled:opacity-60">{saving ? "Saving..." : "Save replacement"}</button> : null}</div></div></div>;
+}
+
+function ImageEditor({ slot, image, storyId, sourceOverride, onClose, onSaved }: { slot: EditableImageSlot; image?: ManagedImage; storyId?: string; sourceOverride?: string; onClose: () => void; onSaved: (message: string) => Promise<void> }) {
+	const source = sourceOverride ?? image?.url ?? slot.fallbackSrc!;
 	const [crop, setCrop] = useState({ x: 0, y: 0 });
 	const [zoom, setZoom] = useState(1);
 	const [rotation, setRotation] = useState(0);
@@ -505,9 +593,9 @@ function ImageEditor({ slot, image, onClose, onSaved }: { slot: (typeof websiteI
 		try {
 			const blob = await cropImageToWebp({ source, crop: cropPixels, rotation, outputWidth: slot.outputWidth, outputHeight });
 			const form = new FormData();
-			form.set("key", slot.key);
+			if (storyId) form.set("storyId", storyId); else form.set("key", slot.key);
 			form.set("image", new File([blob], `${slot.key}-edited.webp`, { type: "image/webp" }));
-			const response = await fetch("/api/admin/images", { method: "POST", body: form });
+			const response = await fetch(storyId ? "/api/admin/story-images" : "/api/admin/images", { method: "POST", body: form });
 			const body = await response.json().catch(() => null) as { error?: string } | null;
 			if (!response.ok) throw new Error(body?.error ?? "Unable to save image edits.");
 			await onSaved(`${slot.label} edits saved.`);
@@ -631,8 +719,8 @@ const detailEditors: Record<DetailSection, { label: string; fields: EditorField[
 	invitation: { label: "Edit Invitation Section", fields: [{ path: "invitation.eyebrow", label: "Family introduction" }, { path: "invitation.groomParents", label: "Groom parents" }, { path: "invitation.groomFamilyName", label: "Groom family name" }, { path: "invitation.brideParents", label: "Bride parents" }, { path: "invitation.brideFamilyName", label: "Bride family name" }, { path: "invitation.groomName", label: "Groom name" }, { path: "invitation.brideName", label: "Bride name" }, { path: "invitation.inviteLine", label: "Invitation line" }, { path: "invitation.celebrationLine", label: "Celebration line" }] },
 	date: { label: "Edit Date", fields: [{ path: "invitation.dateLabel", label: "Date introduction" }] },
 	countdown: { label: "Edit Countdown", fields: [{ path: "countdown.heading", label: "Title" }, { path: "countdown.subtitle", label: "Subtitle" }, { path: "countdown.days", label: "Days label" }, { path: "countdown.hours", label: "Hours label" }, { path: "countdown.minutes", label: "Minutes label" }, { path: "countdown.seconds", label: "Seconds label" }] },
-	story: { label: "Edit Our Story", fields: [{ path: "story.heading", label: "Section title" }, ...[0, 1, 2, 3].flatMap((index) => [{ path: `story.items.${index}.title`, label: `Story point ${index + 1} title` }, { path: `story.items.${index}.date`, label: `Story point ${index + 1} date` }]) ] },
-	location: { label: "Edit Location", fields: [{ path: "location.heading", label: "Section title" }, { path: "location.ceremonyLabel", label: "Ceremony label" }, { path: "location.receptionLabel", label: "Reception label" }, { path: "location.addressLabel", label: "Address label" }, { path: "location.mapLabel", label: "Map button label" }] },
+	story: { label: "Edit Our Story", fields: [{ path: "story.heading", label: "Section title" }] },
+	location: { label: "Edit Location", fields: [{ path: "location.heading", label: "Section title" }, { path: "location.ceremonyLabel", label: "Ceremony label" }, { path: "location.receptionLabel", label: "Reception label" }, { path: "location.addressLabel", label: "Address label" }, { path: "location.ceremonyMapLabel", label: "Ceremony map button text" }, { path: "location.receptionMapLabel", label: "Reception map button text" }, { path: "location.mapLabel", label: "Default map button text" }] },
 	gifts: { label: "Edit Wedding Gifts", fields: [{ path: "gifts.heading", label: "Section title" }, { path: "gifts.body", label: "Message", multiline: true }, { path: "gifts.whishLabel", label: "Whish label" }, { path: "gifts.numberLabel", label: "Number label" }, { path: "gifts.brideNumber", label: "Bride Whish number" }, { path: "gifts.groomNumber", label: "Groom Whish number" }] },
 	rsvp: { label: "Edit RSVP", fields: [{ path: "rsvp.eyebrow", label: "Eyebrow" }, { path: "rsvp.heading", label: "Title" }, { path: "rsvp.yes", label: "Coming label" }, { path: "rsvp.no", label: "Not coming label" }, { path: "rsvp.guestCountLabel", label: "Guest count label" }, { path: "rsvp.attendeesLabel", label: "Attendee instruction" }, { path: "rsvp.messageLabel", label: "Message label" }, { path: "rsvp.submit", label: "Submit text" }, { path: "rsvp.update", label: "Update text" }, { path: "rsvp.confirmationTitle", label: "Success title" }, { path: "rsvp.confirmationYes", label: "Coming success message" }, { path: "rsvp.confirmationNo", label: "Not coming success message" }, { path: "rsvp.editCta", label: "Edit response text" }] },
 	footer: { label: "Edit Footer", fields: [{ path: "footer.heading", label: "Title" }, { path: "footer.message", label: "Closing message", multiline: true }, { path: "footer.signature", label: "Couple names / signature" }] },
@@ -642,7 +730,7 @@ function getAtPath(value: unknown, path: string): string {
 	return path.split(".").reduce<unknown>((current, part) => current && typeof current === "object" ? (current as Record<string, unknown>)[part] : "", value) as string ?? "";
 }
 
-function setAtPath(content: WeddingContent, path: string, value: string | boolean): WeddingContent {
+function setAtPath(content: WeddingContent, path: string, value: string | boolean | number): WeddingContent {
 	const next = structuredClone(content) as Record<string, unknown>;
 	const parts = path.split(".");
 	let target: Record<string, unknown> = next;
@@ -651,23 +739,126 @@ function setAtPath(content: WeddingContent, path: string, value: string | boolea
 	return next as WeddingContent;
 }
 
+/** Convert a stored ISO timestamp to a local `datetime-local` input value. */
+function toLocalInputValue(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return "";
+	const pad = (value: number) => String(value).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Convert a local `datetime-local` input value back to a stored ISO timestamp. */
+function fromLocalInputValue(value: string): string {
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
+function StoryPointListItem({ item, index, onUpdate, onRemove }: { item: WeddingContent["story"]["items"][number]; index: number; onUpdate: (index: number, path: "title" | "date" | "showTitle", value: string | boolean) => void; onRemove: (index: number) => void }) {
+	const dragControls = useDragControls();
+	return <Reorder.Item value={item} dragListener={false} dragControls={dragControls} whileDrag={{ scale: 1.015, zIndex: 1, boxShadow: "0 8px 20px rgba(79, 62, 35, 0.18)" }} className="relative grid gap-2 rounded-md border border-[#dfd3ba] bg-white p-3"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><button type="button" title="Drag to reorder story" aria-label="Drag to reorder story" onPointerDown={(event) => dragControls.start(event)} className="grid h-8 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-md border border-[#d7c39f] text-[#74675a] active:cursor-grabbing"><GripVertical size={17} /></button><p className="min-w-0 truncate text-sm font-medium text-[#51442a]">Story point {index + 1}</p></div><button type="button" title="Delete story" aria-label="Delete story" onClick={() => onRemove(index)} className="grid h-8 w-8 place-items-center rounded-md border border-[#dcaaa0] text-[#874336]"><Trash2 size={16} /></button></div><label className="block text-sm font-medium text-[#51442a]">Title<input value={item.title} onChange={(event) => onUpdate(index, "title", event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a]">Date<input value={item.date} onChange={(event) => onUpdate(index, "date", event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="flex items-center gap-2 text-sm font-medium text-[#51442a]"><input type="checkbox" checked={item.showTitle ?? true} onChange={(event) => onUpdate(index, "showTitle", event.target.checked)} />Show title</label></Reorder.Item>;
+}
+
+function StoryPointManager({ content, onChange }: { content: WeddingContent; onChange: (content: WeddingContent) => void }) {
+	const [adding, setAdding] = useState(false);
+	const [title, setTitle] = useState("");
+	const [date, setDate] = useState("");
+	const [showTitle, setShowTitle] = useState(true);
+	const [image, setImage] = useState<File | null>(null);
+	const [uploading, setUploading] = useState(false);
+	const [error, setError] = useState("");
+
+	function updateItem(index: number, path: "title" | "date" | "showTitle", value: string | boolean) {
+		onChange(setAtPath(content, `story.items.${index}.${path}`, value));
+	}
+
+
+	function reorder(items: WeddingContent["story"]["items"]) {
+		onChange({ ...content, story: { ...content.story, items: items.map((item, index) => ({ ...item, order: index })) } });
+	}
+
+	function remove(index: number) {
+		const item = content.story.items[index];
+		if (!item || !window.confirm(`Delete ${item.title || "this story point"}?`)) return;
+		onChange({ ...content, story: { ...content.story, items: content.story.items.filter((_, itemIndex) => itemIndex !== index).map((story, itemIndex) => ({ ...story, order: itemIndex })) } });
+	}
+
+	async function add() {
+		if (!title.trim() || !date.trim() || !image) { setError("Add a title, date, and image."); return; }
+		setUploading(true);
+		setError("");
+		try {
+			const form = new FormData();
+			form.set("image", image);
+			const response = await fetch("/api/admin/story-images", { method: "POST", body: form });
+			const body = await response.json().catch(() => null) as { storagePath?: string; storageBucket?: string; error?: string } | null;
+			if (!response.ok || !body?.storagePath || !body.storageBucket) throw new Error(body?.error ?? "Unable to upload the story image.");
+			const items = [...content.story.items, { id: crypto.randomUUID(), title: title.trim(), date: date.trim(), show: true, showTitle, imagePath: body.storagePath, imageBucket: body.storageBucket, imageOffsetX: 0, imageOffsetY: 0, titleOffsetX: 0, titleOffsetY: 0, dateOffsetX: 0, dateOffsetY: 0, order: content.story.items.length }];
+			onChange({ ...content, story: { ...content.story, items } });
+			setTitle(""); setDate(""); setShowTitle(true); setImage(null); setAdding(false);
+		} catch (addError) {
+			setError(addError instanceof Error ? addError.message : "Unable to add the story.");
+		} finally {
+			setUploading(false);
+		}
+	}
+
+	return <div className="space-y-3 rounded-lg border border-[#d7c39f] p-3"><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-[#51442a]">Story points</p><button type="button" onClick={() => { setAdding(true); setError(""); }} className="inline-flex items-center gap-2 rounded-md border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]"><Plus size={16} />Add Story</button></div><Reorder.Group axis="y" values={content.story.items} onReorder={reorder} className="space-y-2"><>{content.story.items.map((item, index) => <StoryPointListItem key={item.id ?? index} item={item} index={index} onUpdate={updateItem} onRemove={remove} />)}</></Reorder.Group>{adding ? <div className="grid gap-3 border-t border-[#dfd3ba] pt-3"><p className="text-sm font-semibold text-[#51442a]">New story</p><label className="block text-sm font-medium text-[#51442a]">Title<input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a]">Date<input value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a]">Image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setImage(event.target.files?.[0] ?? null)} className="mt-1 block w-full text-sm text-[#62594f] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f2e8d5] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#51442a]" /></label><label className="flex items-center gap-2 text-sm font-medium text-[#51442a]"><input type="checkbox" checked={showTitle} onChange={(event) => setShowTitle(event.target.checked)} />Show title</label>{error ? <p className="text-sm text-[#874336]">{error}</p> : null}<div className="flex justify-end gap-2"><button type="button" disabled={uploading} onClick={() => setAdding(false)} className="px-3 py-2 text-sm">Cancel</button><button type="button" disabled={uploading} onClick={() => void add()} className="rounded-lg bg-[#d4af37] px-3 py-2 text-sm font-semibold text-[#2e261f] disabled:opacity-60">{uploading ? "Uploading..." : "Add Story"}</button></div></div> : null}</div>;
+}
+
 function WeddingDetailsManager({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
 	const [content, setContent] = useState<WeddingContent | null>(null);
+	const [savedContent, setSavedContent] = useState<WeddingContent | null>(null);
 	const [defaults, setDefaults] = useState<WeddingContent | null>(null);
+	const [storyImages, setStoryImages] = useState<StoryImageSources | null>(null);
+	const [selectedStoryElement, setSelectedStoryElement] = useState<StoryElementSelection | null>(null);
 	const [weddingDate, setWeddingDate] = useState("");
+	const [events, setEvents] = useState<WeddingEvent[]>([]);
 	const [section, setSection] = useState<DetailSection | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState("");
 
-	useEffect(() => { const timer = window.setTimeout(() => { void (async () => { try { const response = await fetch("/api/admin/settings/content", { cache: "no-store" }); const body = await response.json().catch(() => null) as { content?: WeddingContent; defaults?: WeddingContent; weddingDate?: string; error?: string } | null; if (!response.ok || !body?.content || !body.defaults) throw new Error(body?.error ?? "Unable to load wedding details."); setContent(body.content); setDefaults(body.defaults); setWeddingDate((body.weddingDate ?? "").slice(0, 10)); } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Unable to load wedding details."); } finally { setLoading(false); } })(); }, 0); return () => window.clearTimeout(timer); }, []);
+	useEffect(() => { const timer = window.setTimeout(() => { void (async () => { try { const [contentResponse, imagesResponse] = await Promise.all([fetch("/api/admin/settings/content", { cache: "no-store" }), fetch("/api/admin/images", { cache: "no-store" })]); const body = await contentResponse.json().catch(() => null) as { content?: WeddingContent; defaults?: WeddingContent; weddingDate?: string; events?: WeddingEvent[]; error?: string } | null; const imagesBody = await imagesResponse.json().catch(() => null) as { images?: ManagedImage[]; error?: string } | null; if (!contentResponse.ok || !body?.content || !body.defaults) throw new Error(body?.error ?? "Unable to load wedding details."); if (!imagesResponse.ok) throw new Error(imagesBody?.error ?? "Unable to load story images."); setContent(body.content); setSavedContent(body.content); setDefaults(body.defaults); setStoryImages(storyImageSources(imagesBody?.images ?? [])); setWeddingDate((body.weddingDate ?? "").slice(0, 10)); setEvents(body.events ?? []); } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Unable to load wedding details."); } finally { setLoading(false); } })(); }, 0); return () => window.clearTimeout(timer); }, []);
 
-	async function save() { if (!content) return; setSaving(true); setError(""); try { const response = await fetch("/api/admin/settings/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content, weddingDate }) }); const body = await response.json().catch(() => null) as { error?: string } | null; if (!response.ok) throw new Error(body?.error ?? "Unable to save wedding details."); onSaved(`${section ? detailEditors[section].label : "Wedding details"} saved.`); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to save wedding details."); } finally { setSaving(false); } }
+	async function save() { if (!content) return; setSaving(true); setError(""); try { const response = await fetch("/api/admin/settings/content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content, weddingDate, events }) }); const body = await response.json().catch(() => null) as { error?: string } | null; if (!response.ok) throw new Error(body?.error ?? "Unable to save wedding details."); setSavedContent(content); onSaved(`${section ? detailEditors[section].label : "Wedding details"} saved.`); } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to save wedding details."); } finally { setSaving(false); } }
+
+	function cancelSection() { if (section === "story" && content && savedContent) { setContent({ ...content, story: savedContent.story }); setSelectedStoryElement(null); } setSection(null); }
+
+	function updateStoryElementOffset(storyId: string, element: StoryElement, offsetX: number, offsetY: number) {
+		if (!content) return;
+		const itemIndex = content.story.items.findIndex((item) => item.id === storyId);
+		if (itemIndex === -1 || !content.story.items[itemIndex]) return;
+		setContent(setAtPath(setAtPath(content, `story.items.${itemIndex}.${element}OffsetX`, Math.max(-88, Math.min(88, offsetX))), `story.items.${itemIndex}.${element}OffsetY`, Math.max(-88, Math.min(88, offsetY))));
+	}
+
+	function updateEvent(eventId: string, patch: Partial<WeddingEvent>) {
+		setEvents((current) => current.map((event) => event.id === eventId ? { ...event, ...patch } : event));
+	}
 
 	if (!section) return <Modal title="Edit Wedding Details" onClose={onClose}><div className="space-y-5"><p className="text-sm text-[#62594f]">Edit text, labels, visibility, date, and Whish numbers. Images and music remain in their dedicated editors.</p>{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}{loading ? <p className="text-sm text-[#74675a]">Loading wedding details...</p> : <div className="grid gap-3 sm:grid-cols-2">{(Object.keys(detailEditors) as DetailSection[]).map((key) => <button key={key} type="button" onClick={() => setSection(key)} className="min-h-12 rounded-lg border border-[#d7c39f] px-4 py-3 text-left text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">{detailEditors[key].label}</button>)}</div>}</div></Modal>;
 	const editor = detailEditors[section];
 	const visibilityPath = section === "verse" ? "verse.show" : section === "date" ? "invitation.showDate" : section === "invitation" ? undefined : `${section}.show`;
-	return <Modal title={editor.label} onClose={() => setSection(null)}><div className="space-y-4">{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}{section === "date" ? <label className="block text-sm font-medium text-[#51442a]">Wedding date<input type="date" value={weddingDate} onChange={(event) => setWeddingDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}{visibilityPath && content ? <label className="flex items-center gap-3 text-sm font-medium text-[#51442a]"><input type="checkbox" checked={Boolean(getAtPath(content, visibilityPath))} onChange={(event) => setContent(setAtPath(content, visibilityPath, event.target.checked))} className="h-4 w-4 accent-[#b89d60]" /> Show this section</label> : null}{section === "story" && content ? <div className="grid gap-2 rounded-lg bg-[#f2e8d5] p-3 text-sm text-[#51442a]">{content.story.items.map((item, index) => <label key={index} className="flex items-center justify-between gap-3"><span>{item.title || `Story point ${index + 1}`}</span><input type="checkbox" checked={item.show} onChange={(event) => setContent(setAtPath(content, `story.items.${index}.show`, event.target.checked))} className="h-4 w-4 accent-[#b89d60]" /></label>)}</div> : null}{section === "location" && content ? <div className="flex flex-wrap gap-4 text-sm font-medium text-[#51442a]"><label className="flex items-center gap-2"><input type="checkbox" checked={content.location.showCeremony} onChange={(event) => setContent(setAtPath(content, "location.showCeremony", event.target.checked))} /> Show ceremony</label><label className="flex items-center gap-2"><input type="checkbox" checked={content.location.showReception} onChange={(event) => setContent(setAtPath(content, "location.showReception", event.target.checked))} /> Show reception</label></div> : null}{content ? editor.fields.map((field) => <label key={field.path} className="block text-sm font-medium text-[#51442a]">{field.label}{field.multiline ? <textarea value={getAtPath(content, field.path)} onChange={(event) => setContent(setAtPath(content, field.path, event.target.value))} rows={4} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /> : <input value={getAtPath(content, field.path)} onChange={(event) => setContent(setAtPath(content, field.path, event.target.value))} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" />}</label>) : null}<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfd3ba] pt-4"><button type="button" disabled={!content || !defaults || saving} onClick={() => { if (content && defaults && window.confirm(`Reset ${editor.label.toLowerCase()} to the original website content?`)) { if (section === "date") setContent({ ...content, invitation: { ...content.invitation, dateLabel: defaults.invitation.dateLabel, showDate: defaults.invitation.showDate } }); else setContent(setAtPath(content, section, (defaults as unknown as Record<string, unknown>)[section] as unknown as string)); } }} className="rounded-lg border border-[#dcaaa0] px-3 py-2 text-sm font-semibold text-[#874336] disabled:opacity-50">Reset to default</button><div className="flex gap-2"><button type="button" onClick={() => setSection(null)} disabled={saving} className="px-4 py-2 text-sm">Back</button><button type="button" onClick={save} disabled={saving || !content} className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-[#2e261f] disabled:opacity-60"><Save size={16} />{saving ? "Saving..." : "Save"}</button></div></div></div></Modal>;
+	const selectedStoryTitle = selectedStoryElement && content ? content.story.items.find((item) => item.id === selectedStoryElement.storyId)?.title || "Story" : "";
+	return (
+		<Modal title={editor.label} onClose={cancelSection}>
+			<div className="space-y-4">
+				{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}
+				{section === "story" && content && storyImages ? <><div className="mx-auto w-full max-w-md overflow-hidden border border-[#d7c39f] bg-[#fffdf9]"><OurStory content={content.story} imageSources={storyImages} selectedElement={selectedStoryElement} onStoryElementSelect={(storyId, element) => setSelectedStoryElement({ storyId, element })} onStoryElementOffsetChange={updateStoryElementOffset} /></div>{selectedStoryElement ? <div className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-lg border border-[#d7c39f] bg-[#f6efda] px-3 py-2"><p className="text-sm font-semibold text-[#51442a]">Selected: {selectedStoryTitle} {selectedStoryElement.element}</p><button type="button" onClick={() => updateStoryElementOffset(selectedStoryElement.storyId, selectedStoryElement.element, 0, 0)} className="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[#715f24] hover:text-[#51442a]"><RotateCcw size={16} />Reset selected position</button></div> : null}</> : null}
+				{section === "date" ? <label className="block text-sm font-medium text-[#51442a]">Wedding date<input type="date" value={weddingDate} onChange={(event) => setWeddingDate(event.target.value)} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}
+				{visibilityPath && content ? <label className="flex items-center gap-3 text-sm font-medium text-[#51442a]"><input type="checkbox" checked={Boolean(getAtPath(content, visibilityPath))} onChange={(event) => setContent(setAtPath(content, visibilityPath, event.target.checked))} className="h-4 w-4 accent-[#b89d60]" /> Show this section</label> : null}
+				{section === "invitation" && content ? <fieldset className="rounded-lg border border-[#d7c39f] p-3"><legend className="px-1 text-sm font-medium text-[#51442a]">Invitation style</legend><label className="mt-2 flex cursor-pointer items-start gap-3 text-sm text-[#51442a]"><input type="radio" name="invitation-layout" checked={content.invitation.layout === "personalized"} onChange={() => setContent(setAtPath(content, "invitation.layout", "personalized"))} className="mt-0.5 h-4 w-4 accent-[#b89d60]" /><span><span className="block font-semibold">Personalized</span><span className="block text-[#74675a]">Invitation line, guest name, celebration line</span></span></label><label className="mt-3 flex cursor-pointer items-start gap-3 text-sm text-[#51442a]"><input type="radio" name="invitation-layout" checked={content.invitation.layout === "combined"} onChange={() => setContent(setAtPath(content, "invitation.layout", "combined"))} className="mt-0.5 h-4 w-4 accent-[#b89d60]" /><span><span className="block font-semibold">Combined</span><span className="block text-[#74675a]">Invitation line and celebration line as one sentence</span></span></label></fieldset> : null}
+				{section === "story" && content ? <div className="grid gap-2 rounded-lg bg-[#f2e8d5] p-3 text-sm text-[#51442a]">{content.story.items.map((item, index) => <label key={index} className="flex items-center justify-between gap-3"><span>{item.title || `Story point ${index + 1}`}</span><input type="checkbox" checked={item.show} onChange={(event) => setContent(setAtPath(content, `story.items.${index}.show`, event.target.checked))} className="h-4 w-4 accent-[#b89d60]" /></label>)}</div> : null}
+				{section === "story" && content ? <StoryPointManager content={content} onChange={setContent} /> : null}
+				{section === "location" && content ? <div className="grid gap-4"><div className="flex flex-wrap gap-4 text-sm font-medium text-[#51442a]"><label className="flex items-center gap-2"><input type="checkbox" checked={content.location.showCeremony} onChange={(event) => setContent(setAtPath(content, "location.showCeremony", event.target.checked))} /> Show ceremony</label><label className="flex items-center gap-2"><input type="checkbox" checked={content.location.showReception} onChange={(event) => setContent(setAtPath(content, "location.showReception", event.target.checked))} /> Show reception</label></div>{events.map((event) => <LocationEventFields key={event.id} event={event} label={event.kind === "ceremony" ? content.location.ceremonyLabel : content.location.receptionLabel} onChange={updateEvent} />)}</div> : null}
+				{content ? editor.fields.map((field) => <label key={field.path} className="block text-sm font-medium text-[#51442a]">{field.label}{field.multiline ? <textarea value={getAtPath(content, field.path)} onChange={(event) => setContent(setAtPath(content, field.path, event.target.value))} rows={4} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /> : <input value={getAtPath(content, field.path)} onChange={(event) => setContent(setAtPath(content, field.path, event.target.value))} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" />}</label>) : null}
+				<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfd3ba] pt-4"><button type="button" disabled={!content || !defaults || saving} onClick={() => { if (content && defaults && window.confirm(`Reset ${editor.label.toLowerCase()} to the original website content?`)) { if (section === "date") setContent({ ...content, invitation: { ...content.invitation, dateLabel: defaults.invitation.dateLabel, showDate: defaults.invitation.showDate } }); else setContent(setAtPath(content, section, (defaults as unknown as Record<string, unknown>)[section] as unknown as string)); } }} className="rounded-lg border border-[#dcaaa0] px-3 py-2 text-sm font-semibold text-[#874336] disabled:opacity-50">Reset to default</button><div className="flex gap-2"><button type="button" onClick={cancelSection} disabled={saving} className="px-4 py-2 text-sm">{section === "story" ? "Cancel" : "Back"}</button><button type="button" onClick={save} disabled={saving || !content} className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-[#2e261f] disabled:opacity-60"><Save size={16} />{saving ? "Saving..." : "Save"}</button></div></div>
+			</div>
+		</Modal>
+	);
+}
+
+function LocationEventFields({ event, label, onChange }: { event: WeddingEvent; label: string; onChange: (eventId: string, patch: Partial<WeddingEvent>) => void }) {
+	return <div className="rounded-lg border border-[#d7c39f] bg-[#fffdf9] p-3"><p className="mb-3 text-sm font-semibold text-[#51442a]">{label}</p><div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-medium text-[#51442a]">Venue name<input value={event.venue_name} onChange={(eventValue) => onChange(event.id, { venue_name: eventValue.target.value })} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a]">Date and time<input type="datetime-local" value={toLocalInputValue(event.starts_at)} onChange={(eventValue) => onChange(event.id, { starts_at: fromLocalInputValue(eventValue.target.value) })} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a] sm:col-span-2">Address<input value={event.address} onChange={(eventValue) => onChange(event.id, { address: eventValue.target.value })} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label><label className="block text-sm font-medium text-[#51442a] sm:col-span-2">Google Maps URL<input value={event.maps_url} onChange={(eventValue) => onChange(event.id, { maps_url: eventValue.target.value })} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label></div></div>;
 }
 
 function Modal({ title, children, onClose, wide = false }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) { return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center bg-[#2f2a27]/50 p-3 sm:p-4"><div className={`max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] min-w-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] border border-[#d9c9a7] bg-[#fffdf9] p-4 shadow-2xl sm:max-h-[90dvh] sm:w-full sm:p-6 ${wide ? "max-w-4xl" : "max-w-2xl"}`}><div className="mb-5 flex items-start justify-between gap-4 sm:mb-6"><h2 className="min-w-0 break-words font-display text-xl text-[#3d342d] sm:text-2xl">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center text-xl text-[#74675a]">&times;</button></div>{children}</div></div>; }

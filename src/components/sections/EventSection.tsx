@@ -25,8 +25,8 @@ export default function EventSection({
         {content.heading ? <h2 className="section-heading !text-ink-700">{content.heading}</h2> : null}
         <div className="divider-vine my-6" />
         <div className="grid gap-8 md:grid-cols-2">
-          {ceremony && <EventCard event={ceremony} label={content.ceremonyLabel} content={content} />}
-          {reception && <EventCard event={reception} label={content.receptionLabel} content={content} />}
+          {ceremony && <EventCard event={ceremony} label={content.ceremonyLabel} mapLabel={content.ceremonyMapLabel || content.mapLabel} content={content} />}
+          {reception && <EventCard event={reception} label={content.receptionLabel} mapLabel={content.receptionMapLabel || content.mapLabel} content={content} />}
         </div>
       </SectionReveal>
     </section>
@@ -36,10 +36,12 @@ export default function EventSection({
 function EventCard({
   event,
   label,
+  mapLabel,
   content,
 }: {
   event: WeddingEvent;
   label: string;
+  mapLabel: string;
   content: WeddingContent["location"];
 }) {
   const locale = useLocale();
@@ -75,7 +77,7 @@ function EventCard({
         <MapPin size={16} strokeWidth={1.7} aria-hidden />
         {content.addressLabel}: {event.address.replace(/\bAalein\b/gi, "Aaklein")}
       </p>
-      {event.maps_url && content.mapLabel ? <div className="mt-8"><MapButton href={event.maps_url} label={content.mapLabel} /></div> : null}
+      {event.maps_url && mapLabel ? <div className="mt-8"><MapButton href={event.maps_url} label={mapLabel} /></div> : null}
     </div>
   );
 }

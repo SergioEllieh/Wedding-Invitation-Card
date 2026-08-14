@@ -34,6 +34,10 @@ export default function CoupleSection({
   content: WeddingContent;
 }) {
   const invitationName = formatSlugName(inviteSlug);
+  const isPersonalizedLayout = content.invitation.layout === "personalized";
+  const combinedInvitationLine = [content.invitation.inviteLine, content.invitation.celebrationLine]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <section className="px-6 py-24 text-center text-ink-700">
@@ -79,11 +83,13 @@ export default function CoupleSection({
         </h2>
 
         <div className="mt-8 flex max-w-xl flex-col items-center font-body leading-relaxed !text-ink-700">
-          {content.invitation.inviteLine ? <p className="text-base sm:text-lg">{content.invitation.inviteLine}</p> : null}
-          <p className="mt-5 max-w-full text-center font-display text-2xl italic !text-ink-700 sm:text-3xl">
-            {invitationName}
-          </p>
-          {content.invitation.celebrationLine ? <p className="mt-5 text-base sm:text-lg">{content.invitation.celebrationLine}</p> : null}
+          {isPersonalizedLayout ? <>
+            {content.invitation.inviteLine ? <p className="text-base sm:text-lg">{content.invitation.inviteLine}</p> : null}
+            <p className="mt-5 max-w-full text-center font-display text-2xl italic !text-ink-700 sm:text-3xl">
+              {invitationName}
+            </p>
+            {content.invitation.celebrationLine ? <p className="mt-5 text-base sm:text-lg">{content.invitation.celebrationLine}</p> : null}
+          </> : combinedInvitationLine ? <p className="text-base sm:text-lg">{combinedInvitationLine}</p> : null}
         </div>
         {content.invitation.showDate ? <><p className="mt-4 text-center font-display text-sm tracking-[0.3em] text-brass-dark">{content.invitation.dateLabel}</p><ScratchDate weddingDate={couple.wedding_date} /></> : null}
       </SectionReveal>
