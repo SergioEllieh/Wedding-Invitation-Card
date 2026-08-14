@@ -51,6 +51,14 @@ export interface GalleryImage {
   sort_order: number;
 }
 
+export interface WebsiteImage {
+  key: string;
+  storage_path: string;
+  storage_bucket: string;
+  original_filename: string;
+  updated_at: string;
+}
+
 export interface CoupleSettings {
   id: string;
   bride_name: string;
@@ -72,4 +80,5 @@ export interface InvitationPayload {
   events: WeddingEvent[];
   couple: CoupleSettings;
   gallery: GalleryImage[];
+  images: WebsiteImage[];
 }

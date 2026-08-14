@@ -2,10 +2,14 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Download, MessageCircle, Music2, Pencil, Plus, Trash2, Users } from "lucide-react";
+import Image from "next/image";
+import Cropper, { type Area } from "react-easy-crop";
+import { Copy, Download, ImageIcon, MessageCircle, Music2, Pencil, Plus, RotateCcw, RotateCw, Save, Trash2, Users, ZoomIn, ZoomOut } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import { cropImageToWebp } from "@/lib/cropImage";
 import { storagePublicUrl } from "@/lib/supabase/storage";
+import { websiteImageSlots, type WebsiteImageSlotKey } from "@/lib/imageSlots";
 
 type RsvpStatus = "yes" | "no" | "pending";
 type Filter = "all" | RsvpStatus;
@@ -58,6 +62,15 @@ type MusicInfo = {
 	isLegacy: boolean;
 };
 
+type ManagedImage = {
+	key: string;
+	storage_path: string;
+	storage_bucket: string;
+	original_filename: string;
+	updated_at: string;
+	url: string;
+};
+
 const emptyOverview: Overview = {
 	totalInvited: 0,
 	confirmed: 0,
@@ -97,6 +110,7 @@ export function AdminDashboard() {
 	const [addKind, setAddKind] = useState<"guest" | "group">("guest");
 	const [editing, setEditing] = useState<GuestEntry | null>(null);
 	const [isEditingMusic, setIsEditingMusic] = useState(false);
+	const [isEditingImages, setIsEditingImages] = useState(false);
 
 	async function loadDashboard() {
 		try {
@@ -211,6 +225,7 @@ export function AdminDashboard() {
 							Wedding Administration
 						</h1>
 					</div>
+					<div className="flex flex-wrap gap-3">
 					<button
 						type="button"
 						onClick={handleSignOut}
@@ -221,11 +236,19 @@ export function AdminDashboard() {
 					</button>
 					<button
 						type="button"
+						onClick={() => setIsEditingImages(true)}
+						className="inline-flex items-center gap-2 self-start rounded-xl border border-[#b89d60] bg-[#fffdf9] px-4 py-2.5 text-sm font-semibold text-[#51442a] transition hover:bg-[#f2e8d5] sm:self-auto"
+					>
+						<ImageIcon size={16} /> Edit Images
+					</button>
+					<button
+						type="button"
 						onClick={() => setIsEditingMusic(true)}
 						className="inline-flex items-center gap-2 self-start rounded-xl border border-[#b89d60] bg-[#fffdf9] px-4 py-2.5 text-sm font-semibold text-[#51442a] transition hover:bg-[#f2e8d5] sm:self-auto"
 					>
 						<Music2 size={16} /> Edit Music
 					</button>
+					</div>
 				</header>
 
 				<section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -295,6 +318,7 @@ export function AdminDashboard() {
 			{isAdding ? <GuestForm kind={addKind} weddingId={weddingId} onClose={() => setIsAdding(false)} onSaved={async () => { setIsAdding(false); setNotice("Invitation saved."); await loadDashboard(); }} onError={setError} /> : null}
 			{editing ? <EditGuestForm entry={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setNotice("Invitation updated."); await loadDashboard(); }} onError={setError} /> : null}
 			{isEditingMusic ? <MusicForm onClose={() => setIsEditingMusic(false)} onSaved={(message) => { setIsEditingMusic(false); setNotice(message); }} /> : null}
+			{isEditingImages ? <ImageManager onClose={() => setIsEditingImages(false)} onSaved={setNotice} /> : null}
 		</main>
 	);
 }
@@ -339,6 +363,130 @@ function EditGuestForm({ entry, onClose, onSaved, onError }: { entry: GuestEntry
 	const [saving, setSaving] = useState(false);
 	async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form = new FormData(event.currentTarget); const inviteSlug = String(form.get("invite_slug") ?? "").trim(); if (!inviteSlug) { onError("Invitation slug is required."); return; } setSaving(true); onError(""); try { const guestPayload = { display_name: String(form.get("display_name")), guest_name: nullable(form.get("guest_name")), family_name: nullable(form.get("family_name")), phone: nullable(form.get("phone")), max_guests: Number(form.get("max_guests")), invited_by: form.get("invited_by"), ...(entry.group ? {} : { invite_slug: inviteSlug }) }; const guestResponse = await fetch(`/api/admin/guests/${entry.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(guestPayload) }); if (!guestResponse.ok) { const responseBody = await guestResponse.json().catch(() => null) as { error?: string } | null; throw new Error(responseBody?.error || "Unable to update invitation."); } if (entry.group) { const members = String(form.get("members") ?? "").split("\n").map((member) => member.trim()).filter(Boolean); const groupResponse = await fetch(`/api/admin/groups/${entry.group.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: String(form.get("display_name")), members, invite_slug: inviteSlug }) }); if (!groupResponse.ok) { const responseBody = await groupResponse.json().catch(() => null) as { error?: string } | null; throw new Error(responseBody?.error || "Invitation updated, but group members could not be saved."); } } await onSaved(); } catch (submitError) { onError(submitError instanceof Error ? submitError.message : "Unable to update invitation."); } finally { setSaving(false); } }
 	return <Modal title={`Edit ${entry.group?.label ?? entry.display_name}`} onClose={onClose}><form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2"><Field name="display_name" label="Display name" defaultValue={entry.group?.label ?? entry.display_name} required /><Field name="guest_name" label="Guest name" defaultValue={entry.guest_name ?? ""} /><Field name="family_name" label="Family name" defaultValue={entry.family_name ?? ""} /><Field name="phone" label="Phone" defaultValue={entry.phone ?? ""} /><Field name="max_guests" label="Maximum guests" type="number" defaultValue={String(entry.max_guests)} required /><label className="text-sm font-medium text-[#51442a]">Invited by<select name="invited_by" defaultValue={entry.invited_by} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2"><option value="bride">Bride</option><option value="groom">Groom</option></select></label><Field name="invite_slug" label="Invitation slug" defaultValue={entry.invite_slug} required />{entry.group ? <label className="sm:col-span-2 text-sm font-medium text-[#51442a]">Group members, one per line<textarea name="members" required rows={5} defaultValue={entry.group.members.map((member) => member.full_name).join("\n")} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label> : null}<div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={onClose} className="px-4 py-2 text-sm">Cancel</button><button disabled={saving} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold">{saving ? "Saving..." : "Save changes"}</button></div></form></Modal>;
+}
+
+function ImageManager({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
+	const [images, setImages] = useState<ManagedImage[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
+	const [editingSlot, setEditingSlot] = useState<(typeof websiteImageSlots)[number] | null>(null);
+	const [editingImage, setEditingImage] = useState<ManagedImage | undefined>();
+
+	async function loadImages() {
+		try {
+			const response = await fetch("/api/admin/images", { cache: "no-store" });
+			const body = await response.json().catch(() => null) as { images?: ManagedImage[]; error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to load image settings.");
+			setImages(body?.images ?? []);
+		} catch (loadError) {
+			setError(loadError instanceof Error ? loadError.message : "Unable to load image settings.");
+		} finally {
+			setLoading(false);
+		}
+	}
+
+	useEffect(() => {
+		const loadTimer = window.setTimeout(() => { void loadImages(); }, 0);
+		return () => window.clearTimeout(loadTimer);
+	}, []);
+	const configured = new Map(images.map((image) => [image.key, image]));
+	const groups = [...new Set(websiteImageSlots.map((slot) => slot.group))];
+
+	return <><Modal title="Edit Images" onClose={onClose}><div className="space-y-7"><p className="text-sm text-[#62594f]">Choose an image, review its preview, then save it to make the replacement live.</p>{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}{loading ? <p className="text-sm text-[#74675a]">Loading images...</p> : groups.map((group) => <section key={group}><h3 className="border-b border-[#dfd3ba] pb-2 font-display text-xl text-[#3d342d]">{group}</h3><div className="mt-3 grid gap-3">{websiteImageSlots.filter((slot) => slot.group === group).map((slot) => <ImageSlotEditor key={slot.key} slot={slot} image={configured.get(slot.key)} onEdit={() => { setEditingSlot(slot); setEditingImage(configured.get(slot.key)); }} onChanged={async (message) => { setError(""); await loadImages(); onSaved(message); }} onError={setError} />)}</div></section>)}</div></Modal>{editingSlot ? <ImageEditor slot={editingSlot} image={editingImage} onClose={() => { setEditingSlot(null); setEditingImage(undefined); }} onSaved={async (message) => { await loadImages(); onSaved(message); setEditingSlot(null); setEditingImage(undefined); }} /> : null}</>;
+}
+
+function ImageSlotEditor({ slot, image, onEdit, onChanged, onError }: { slot: (typeof websiteImageSlots)[number]; image?: ManagedImage; onEdit: () => void; onChanged: (message: string) => Promise<void>; onError: (message: string) => void }) {
+	const [selectedFile, setSelectedFile] = useState<File | null>(null);
+	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+	const [saving, setSaving] = useState(false);
+	const currentUrl = image?.url ?? slot.fallbackSrc;
+
+	useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+
+	async function chooseFile(event: React.ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0] ?? null;
+		onError("");
+		if (!file) return;
+		if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+			onError("Choose a valid JPG, PNG, or WebP image smaller than 10 MB.");
+			event.target.value = "";
+			return;
+		}
+		const url = URL.createObjectURL(file);
+		const candidate = new window.Image();
+		candidate.onload = () => { setSelectedFile(file); setPreviewUrl(url); };
+		candidate.onerror = () => { URL.revokeObjectURL(url); onError("This image could not be read. Choose a different file."); event.target.value = ""; };
+		candidate.src = url;
+	}
+
+	async function save() {
+		if (!selectedFile) return;
+		setSaving(true);
+		onError("");
+		try {
+			const data = new FormData();
+			data.set("key", slot.key);
+			data.set("image", selectedFile);
+			const response = await fetch("/api/admin/images", { method: "POST", body: data });
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to save image.");
+			setSelectedFile(null);
+			setPreviewUrl(null);
+			await onChanged(`${slot.label} saved.`);
+		} catch (saveError) {
+			onError(saveError instanceof Error ? saveError.message : "Unable to save image.");
+		} finally { setSaving(false); }
+	}
+
+	async function reset() {
+		if (!image || !window.confirm(`Reset ${slot.label.toLowerCase()} to its original image?`)) return;
+		setSaving(true);
+		onError("");
+		try {
+			const response = await fetch(`/api/admin/images?key=${encodeURIComponent(slot.key)}`, { method: "DELETE" });
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to reset image.");
+			await onChanged(`${slot.label} reset to the original image.`);
+		} catch (resetError) {
+			onError(resetError instanceof Error ? resetError.message : "Unable to reset image.");
+		} finally { setSaving(false); }
+	}
+
+	return <div className="flex flex-col gap-3 border border-[#dfd3ba] p-3 sm:flex-row sm:items-center"><div className="relative h-20 w-28 shrink-0 overflow-hidden border border-[#d7c39f] bg-[#f2e8d5]">{previewUrl || currentUrl ? <Image src={previewUrl ?? currentUrl ?? ""} alt="" fill unoptimized sizes="112px" className="object-cover" /> : <span className="grid h-full place-items-center text-xs text-[#74675a]">No image</span>}</div><div className="min-w-0 flex-1"><p className="font-medium text-[#3d342d]">{slot.label}</p><p className="mt-0.5 truncate text-xs text-[#74675a]">{selectedFile?.name ?? image?.original_filename ?? "Original website image"}</p><input id={`image-${slot.key}`} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={chooseFile} className="sr-only" /><div className="mt-2 flex flex-wrap gap-2"><label htmlFor={`image-${slot.key}`} className="cursor-pointer rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">Replace image</label><button type="button" onClick={onEdit} disabled={saving} className="inline-flex items-center gap-1.5 rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5] disabled:opacity-60"><Pencil size={14} /> Edit image</button>{selectedFile ? <button type="button" onClick={save} disabled={saving} className="rounded-lg bg-[#d4af37] px-3 py-1.5 text-sm font-semibold text-[#2e261f] disabled:opacity-60">{saving ? "Saving..." : "Save replacement"}</button> : null}{image ? <button type="button" onClick={reset} disabled={saving} className="rounded-lg border border-[#dcaaa0] px-3 py-1.5 text-sm font-semibold text-[#874336] hover:bg-[#f9e4df] disabled:opacity-60">Reset to original</button> : null}</div></div></div>;
+}
+
+function ImageEditor({ slot, image, onClose, onSaved }: { slot: (typeof websiteImageSlots)[number]; image?: ManagedImage; onClose: () => void; onSaved: (message: string) => Promise<void> }) {
+	const source = image?.url ?? slot.fallbackSrc!;
+	const [crop, setCrop] = useState({ x: 0, y: 0 });
+	const [zoom, setZoom] = useState(1);
+	const [rotation, setRotation] = useState(0);
+	const [cropPixels, setCropPixels] = useState<Area | null>(null);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState("");
+	const outputHeight = Math.round(slot.outputWidth / slot.cropAspect);
+
+	function resetEdits() { setCrop({ x: 0, y: 0 }); setZoom(1); setRotation(0); }
+	function rotate(by: number) { setRotation((current) => (current + by + 360) % 360); }
+
+	async function saveEdits() {
+		if (!cropPixels) { setError("The crop area is still loading. Please try again."); return; }
+		setSaving(true);
+		setError("");
+		try {
+			const blob = await cropImageToWebp({ source, crop: cropPixels, rotation, outputWidth: slot.outputWidth, outputHeight });
+			const form = new FormData();
+			form.set("key", slot.key);
+			form.set("image", new File([blob], `${slot.key}-edited.webp`, { type: "image/webp" }));
+			const response = await fetch("/api/admin/images", { method: "POST", body: form });
+			const body = await response.json().catch(() => null) as { error?: string } | null;
+			if (!response.ok) throw new Error(body?.error ?? "Unable to save image edits.");
+			await onSaved(`${slot.label} edits saved.`);
+		} catch (saveError) {
+			setError(saveError instanceof Error ? saveError.message : "Unable to save image edits.");
+		} finally { setSaving(false); }
+	}
+
+	return <Modal title={`Edit ${slot.label}`} onClose={onClose} wide><div className="space-y-5"><div className="relative mx-auto h-[min(56dvh,34rem)] w-full max-w-2xl overflow-hidden bg-[#2f2a27]" style={{ aspectRatio: slot.cropAspect }}><Cropper image={source} crop={crop} zoom={zoom} rotation={rotation} aspect={slot.cropAspect} minZoom={1} maxZoom={3} showGrid onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={(_, pixels) => setCropPixels(pixels)} /></div><div className="mx-auto max-w-2xl"><div className="flex items-center gap-3"><button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => setZoom((current) => Math.max(1, Number((current - 0.1).toFixed(1))))} className="grid h-9 w-9 place-items-center rounded-lg border border-[#b89d60] text-[#51442a] hover:bg-[#f2e8d5]"><ZoomOut size={17} /></button><label className="flex flex-1 items-center gap-3 text-sm font-medium text-[#51442a]"><span>Zoom</span><input aria-label="Zoom" type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="w-full accent-[#b89d60]" /></label><button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => setZoom((current) => Math.min(3, Number((current + 0.1).toFixed(1))))} className="grid h-9 w-9 place-items-center rounded-lg border border-[#b89d60] text-[#51442a] hover:bg-[#f2e8d5]"><ZoomIn size={17} /></button></div><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><div className="flex gap-2"><button type="button" onClick={() => rotate(-90)} className="inline-flex items-center gap-2 rounded-lg border border-[#b89d60] px-3 py-2 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]"><RotateCcw size={16} /> Rotate left</button><button type="button" onClick={() => rotate(90)} className="inline-flex items-center gap-2 rounded-lg border border-[#b89d60] px-3 py-2 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]"><RotateCw size={16} /> Rotate right</button><button type="button" onClick={resetEdits} disabled={saving} className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-[#74675a] hover:text-[#51442a]"><RotateCcw size={16} /> Reset edits</button></div><div className="flex gap-2"><button type="button" onClick={onClose} disabled={saving} className="px-4 py-2 text-sm font-semibold text-[#51442a]">Cancel</button><button type="button" onClick={saveEdits} disabled={saving || !cropPixels} className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-[#2e261f] disabled:opacity-60"><Save size={16} /> {saving ? "Saving image..." : "Save changes"}</button></div></div>{error ? <p className="mt-4 rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}</div></div></Modal>;
 }
 
 function MusicForm({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
@@ -445,6 +593,6 @@ function MusicForm({ onClose, onSaved }: { onClose: () => void; onSaved: (messag
 	return <Modal title="Edit Music" onClose={close}><div className="space-y-5"><div><p className="text-sm font-medium text-[#51442a]">Current music</p>{loading ? <p className="mt-1 text-sm text-[#74675a]">Loading music...</p> : currentMusic ? <div className="mt-2 flex flex-wrap items-center gap-3"><p className="text-sm text-[#3d342d]">{currentMusic.filename}</p><button type="button" onClick={previewCurrent} className="rounded-lg border border-[#b89d60] px-3 py-1.5 text-sm font-semibold text-[#51442a] hover:bg-[#f2e8d5]">Preview / Play</button></div> : <p className="mt-1 text-sm text-[#74675a]">No music configured.</p>}</div><label className="block text-sm font-medium text-[#51442a]">Upload new MP3<input type="file" accept="audio/mpeg,.mp3" onChange={chooseFile} className="mt-2 block w-full text-sm text-[#62594f] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f2e8d5] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#51442a]" /></label>{selectedFile ? <div className="rounded-lg bg-[#f6efda] px-3 py-2 text-sm text-[#51442a]"><span className="font-medium">Selected file:</span> {selectedFile.name}<button type="button" onClick={() => preview(URL.createObjectURL(selectedFile))} className="ml-3 font-semibold text-[#715f24] underline">Preview</button></div> : null}{error ? <p className="rounded-lg bg-[#fdf1ee] px-3 py-2 text-sm text-[#874336]">{error}</p> : null}<div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfd3ba] pt-4"><button type="button" disabled={!currentMusic || saving} onClick={removeMusic} className="rounded-lg border border-[#dcaaa0] px-3 py-2 text-sm font-semibold text-[#874336] hover:bg-[#f9e4df] disabled:cursor-not-allowed disabled:opacity-50">Remove music</button><div className="flex gap-2"><button type="button" onClick={close} disabled={saving} className="px-4 py-2 text-sm">Cancel</button><button type="button" disabled={!selectedFile || saving} onClick={saveMusic} className="rounded-lg bg-[#d4af37] px-4 py-2 text-sm font-semibold text-[#2e261f] disabled:cursor-not-allowed disabled:opacity-60">{saving ? "Saving..." : "Save music"}</button></div></div></div></Modal>;
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) { return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center bg-[#2f2a27]/50 p-4"><div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto border border-[#d9c9a7] bg-[#fffdf9] p-6 shadow-2xl"><div className="mb-6 flex items-center justify-between"><h2 className="font-display text-2xl text-[#3d342d]">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="text-xl text-[#74675a]">&times;</button></div>{children}</div></div>; }
+function Modal({ title, children, onClose, wide = false }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) { return <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center bg-[#2f2a27]/50 p-4"><div className={`max-h-[90dvh] w-full overflow-y-auto border border-[#d9c9a7] bg-[#fffdf9] p-6 shadow-2xl ${wide ? "max-w-4xl" : "max-w-2xl"}`}><div className="mb-6 flex items-center justify-between"><h2 className="font-display text-2xl text-[#3d342d]">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="text-xl text-[#74675a]">&times;</button></div>{children}</div></div>; }
 function Field({ name, label, type = "text", defaultValue, required = false }: { name: string; label: string; type?: string; defaultValue?: string; required?: boolean }) { return <label className="text-sm font-medium text-[#51442a]">{label}<input name={name} type={type} defaultValue={defaultValue} required={required} min={type === "number" ? 1 : undefined} className="mt-1 w-full rounded-lg border border-[#d7c39f] px-3 py-2" /></label>; }
 function nullable(value: FormDataEntryValue | null): string | null { const text = String(value ?? "").trim(); return text || null; }

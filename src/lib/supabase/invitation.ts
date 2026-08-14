@@ -7,6 +7,7 @@ import type {
   InvitedGuest,
   Rsvp,
   WeddingEvent,
+  WebsiteImage,
 } from "@/lib/types";
 
 const PUBLIC_GUEST_COLUMNS =
@@ -19,6 +20,7 @@ export interface InvitationData {
   events: WeddingEvent[];
   couple: CoupleSettings;
   gallery: GalleryImage[];
+  images: WebsiteImage[];
 }
 
 export async function getInvitedGuests(guest: Guest): Promise<InvitedGuest[]> {
@@ -61,7 +63,7 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
 
   if (!guest) return null;
 
-  const [{ data: rsvp }, { data: events }, { data: couple }, { data: gallery }, invitedGuests] =
+  const [{ data: rsvp }, { data: events }, { data: couple }, { data: gallery }, { data: images }, invitedGuests] =
     await Promise.all([
       supabase.from("rsvps").select("*").eq("guest_id", guest.id).maybeSingle<Rsvp>(),
       supabase.from("wedding_events").select("*").order("starts_at").returns<WeddingEvent[]>(),
@@ -71,6 +73,7 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
         .select("*")
         .order("sort_order")
         .returns<GalleryImage[]>(),
+      supabase.from("website_images").select("key, storage_path, storage_bucket, original_filename, updated_at").returns<WebsiteImage[]>(),
       getInvitedGuests(guest),
     ]);
 
@@ -83,5 +86,6 @@ export async function getInvitationData(inviteSlug: string): Promise<InvitationD
     events: events ?? [],
     couple,
     gallery: gallery ?? [],
+    images: images ?? [],
   };
 }

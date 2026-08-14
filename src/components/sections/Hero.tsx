@@ -16,9 +16,11 @@ import HeroBackground from "./HeroBackground";
  */
 export default function Hero({
   couple,
+  backgroundSrc,
   onOpen,
 }: {
   couple: CoupleSettings;
+  backgroundSrc: string;
   onOpen: () => void;
 }) {
   const [isOpening, setIsOpening] = useState(false);
@@ -34,7 +36,7 @@ export default function Hero({
 
   return (
     <section className="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden px-6 text-center text-paper">
-      <HeroBackground isOpening={isOpening} />
+      <HeroBackground imageSrc={backgroundSrc} isOpening={isOpening} />
 
       <motion.div
         className="relative z-10 flex flex-col items-center gap-6"

@@ -5,7 +5,6 @@ import SectionReveal from "@/components/ui/SectionReveal";
 import ScratchDate from "@/components/sections/ScratchDate";
 import { useTranslations } from "@/lib/i18n/I18nProvider";
 import type { CoupleSettings } from "@/lib/types";
-import { storagePublicUrl } from "@/lib/supabase/storage";
 
 function titleCase(value: string) {
   return value.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase());
@@ -25,9 +24,11 @@ function formatSlugName(slug: string) {
 export default function CoupleSection({
   couple,
   inviteSlug,
+  photoSrc,
 }: {
   couple: CoupleSettings;
   inviteSlug: string;
+  photoSrc: string | null;
 }) {
   const t = useTranslations();
   const invitationName = formatSlugName(inviteSlug);
@@ -49,10 +50,10 @@ export default function CoupleSection({
 
         <p className="eyebrow !text-ink-700">{t("couple.eyebrow")}</p>
 
-        {couple.couple_photo_path && (
+        {photoSrc && (
           <div className="relative mt-8 aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[2rem] border border-brass/30">
             <Image
-              src={storagePublicUrl("media", couple.couple_photo_path)}
+              src={photoSrc}
               alt={`${couple.groom_name} & ${couple.bride_name}`}
               fill
               className="object-cover"

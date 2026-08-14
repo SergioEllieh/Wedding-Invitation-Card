@@ -3,16 +3,14 @@
 import Image from "next/image";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
-const HERO_IMAGE = "/images/hero-bg-3.jpeg";
-
-export default function HeroBackground({ isOpening = false }: { isOpening?: boolean }) {
+export default function HeroBackground({ imageSrc, isOpening = false }: { imageSrc: string; isOpening?: boolean }) {
   const shouldReduceMotion = useReducedMotion();
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden">
       <AnimatePresence>
         <motion.div
-          key={HERO_IMAGE}
+          key={imageSrc}
           className="absolute inset-0"
           style={{ willChange: "transform, filter" }}
           initial={{ opacity: 0, scale: 1.04, x: 0, y: 0, filter: "blur(10px)" }}
@@ -36,7 +34,7 @@ export default function HeroBackground({ isOpening = false }: { isOpening?: bool
           }
         >
           <Image
-            src={HERO_IMAGE}
+            src={imageSrc}
             alt=""
             fill
             priority
