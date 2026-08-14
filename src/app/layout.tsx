@@ -8,12 +8,14 @@ const display = Fraunces({
   variable: "--font-display",
   weight: ["400", "500", "600"],
 });
+
 const script = Cormorant_Garamond({
   subsets: ["latin"],
   variable: "--font-script",
   weight: ["400", "500", "600"],
   style: ["italic", "normal"],
 });
+
 const body = Manrope({
   subsets: ["latin"],
   variable: "--font-body",
@@ -21,13 +23,44 @@ const body = Manrope({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://nemer-thouraya.vercel.app"),
+
   title: "Nemer & Thouraya",
   description: "You are invited to celebrate with us.",
+
+  openGraph: {
+    title: "Nemer & Thouraya",
+    description: "You are invited to celebrate with us.",
+    type: "website",
+    siteName: "Nemer & Thouraya",
+    images: [
+      {
+        url: "/icon.svg",
+        alt: "Nemer & Thouraya",
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "Nemer & Thouraya",
+    description: "You are invited to celebrate with us.",
+    images: ["/icon.svg"],
+  },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning className={`${display.variable} ${script.variable} ${body.variable}`}>
+    <html
+      lang="en"
+      dir="ltr"
+      suppressHydrationWarning
+      className={`${display.variable} ${script.variable} ${body.variable}`}
+    >
       <body>{children}</body>
     </html>
   );
