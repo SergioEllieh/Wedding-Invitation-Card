@@ -132,7 +132,7 @@ export const websiteImageSlots: WebsiteImageSlot[] = [
     key: "social_preview",
     group: "Social sharing",
     label: "WhatsApp link preview",
-    fallbackSrc: "/icon.svg",
+    fallbackSrc: "/wedding-preview.jpg",
     cropAspect: 1200 / 630,
     outputWidth: 1200,
   },

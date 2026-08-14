@@ -42,7 +42,7 @@ export async function generateMetadata({
         socialPreview.storage_bucket,
         socialPreview.storage_path,
       )
-    : `${SITE_URL}/icon.svg`;
+    : `${SITE_URL}/wedding-preview.jpg`;
 
   return {
     title: "Nemer & Thouraya",
