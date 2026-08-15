@@ -722,8 +722,67 @@ const detailEditors: Record<DetailSection, { label: string; fields: EditorField[
 	story: { label: "Edit Our Story", fields: [{ path: "story.heading", label: "Section title" }] },
 	location: { label: "Edit Location", fields: [{ path: "location.heading", label: "Section title" }, { path: "location.ceremonyLabel", label: "Ceremony label" }, { path: "location.receptionLabel", label: "Reception label" }, { path: "location.addressLabel", label: "Address label" }, { path: "location.ceremonyMapLabel", label: "Ceremony map button text" }, { path: "location.receptionMapLabel", label: "Reception map button text" }, { path: "location.mapLabel", label: "Default map button text" }] },
 	gifts: { label: "Edit Wedding Gifts", fields: [{ path: "gifts.heading", label: "Section title" }, { path: "gifts.body", label: "Message", multiline: true }, { path: "gifts.whishLabel", label: "Whish label" }, { path: "gifts.numberLabel", label: "Number label" }, { path: "gifts.brideNumber", label: "Bride Whish number" }, { path: "gifts.groomNumber", label: "Groom Whish number" }] },
-	rsvp: { label: "Edit RSVP", fields: [{ path: "rsvp.eyebrow", label: "Eyebrow" }, { path: "rsvp.heading", label: "Title" }, { path: "rsvp.yes", label: "Coming label" }, { path: "rsvp.no", label: "Not coming label" }, { path: "rsvp.guestCountLabel", label: "Guest count label" }, { path: "rsvp.attendeesLabel", label: "Attendee instruction" }, { path: "rsvp.messageLabel", label: "Message label" }, { path: "rsvp.submit", label: "Submit text" }, { path: "rsvp.update", label: "Update text" }, { path: "rsvp.confirmationTitle", label: "Success title" }, { path: "rsvp.confirmationYes", label: "Coming success message" }, { path: "rsvp.confirmationNo", label: "Not coming success message" }, { path: "rsvp.editCta", label: "Edit response text" }] },
-	footer: { label: "Edit Footer", fields: [{ path: "footer.heading", label: "Title" }, { path: "footer.message", label: "Closing message", multiline: true }, { path: "footer.signature", label: "Couple names / signature" }] },
+rsvp: {
+  label: "Edit RSVP",
+  fields: [
+    {
+      path: "rsvp.eyebrow",
+      label: "Eyebrow",
+    },
+    {
+      path: "rsvp.heading",
+      label: "Title",
+    },
+    {
+      path: "rsvp.deadlineText",
+      label: "RSVP deadline text",
+    },
+    {
+      path: "rsvp.yes",
+      label: "Coming label",
+    },
+    {
+      path: "rsvp.no",
+      label: "Not coming label",
+    },
+    {
+      path: "rsvp.guestCountLabel",
+      label: "Guest count label",
+    },
+    {
+      path: "rsvp.attendeesLabel",
+      label: "Attendee instruction",
+    },
+    {
+      path: "rsvp.messageLabel",
+      label: "Message label",
+    },
+    {
+      path: "rsvp.submit",
+      label: "Submit text",
+    },
+    {
+      path: "rsvp.update",
+      label: "Update text",
+    },
+    {
+      path: "rsvp.confirmationTitle",
+      label: "Success title",
+    },
+    {
+      path: "rsvp.confirmationYes",
+      label: "Coming success message",
+    },
+    {
+      path: "rsvp.confirmationNo",
+      label: "Not coming success message",
+    },
+    {
+      path: "rsvp.editCta",
+      label: "Edit response text",
+    },
+  ],
+},	footer: { label: "Edit Footer", fields: [{ path: "footer.heading", label: "Title" }, { path: "footer.message", label: "Closing message", multiline: true }, { path: "footer.signature", label: "Couple names / signature" }] },
 };
 
 function getAtPath(value: unknown, path: string): string {
