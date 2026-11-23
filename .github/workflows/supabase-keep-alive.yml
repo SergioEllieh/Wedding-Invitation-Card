@@ -1,0 +1,44 @@
+
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Run every 6 hours (UTC)
+    - cron: "17 */6 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Supabase Database
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Missing Supabase secrets"
+            exit 1
+          fi
+
+          echo "Sending request to Supabase..."
+
+          curl --fail-with-body \
+            --silent --show-error \
+            --retry 3 \
+            --retry-delay 5 \
+            --max-time 30 \
+            --get \
+            "$SUPABASE_URL/rest/v1/couple_settings" \
+            --data-urlencode "select=*" \
+            --data-urlencode "limit=1" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            -o /dev/null
+
+          echo "Supabase request successful!"
